@@ -3691,6 +3691,26 @@ html.perf-lite *{scroll-behavior:auto!important}
 #perf-btn{position:fixed;left:14px;bottom:52px;z-index:60;padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:var(--bone,#f0ece4);font:.72rem var(--ui,Cinzel,serif);letter-spacing:.08em;cursor:pointer;opacity:.7;min-height:36px}
 #perf-btn:hover{opacity:1}
 @media (max-width:700px){#perf-btn{left:8px;bottom:50px}}
+
+/* ── 5. Canto inferior esquerdo: dados removidos, botões em painel único ── */
+html body :is(#dc-fab,#dc-roll){display:none!important}
+#pf-dock{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:1500;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none;max-width:calc(100vw - 150px)}
+#pf-dock>*{pointer-events:auto}
+#pf-dock .pf-row{order:9;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body #pf-dock :is(#perf-btn,#am-btn,#rl-amb-toggle){position:static!important;left:auto!important;bottom:auto!important;margin:0;opacity:.92;white-space:nowrap}
+html body #pf-dock #perf-btn{order:1}
+html body #pf-dock #am-btn{order:2}
+html body #pf-dock #rl-amb-toggle{order:3}
+html body #pf-dock .pf-row>:is(#dc-spk,#dc-hzb,#dc-mapb){position:static!important;left:auto!important;bottom:auto!important;margin:0}
+html body #pf-dock .pf-row>#dc-rx{position:relative!important;left:auto!important;bottom:auto!important}
+html body #pf-dock #dc-spk{order:1}
+html body #pf-dock #dc-rx{order:2}
+html body #pf-dock #dc-hzb{order:3}
+html body #pf-dock #dc-mapb{order:4}
+/* painel de perigos sobe junto com o painel */
+html body #dc-hzp{left:max(10px,env(safe-area-inset-left))!important;bottom:calc(var(--pf-dock-h,60px) + 18px + env(safe-area-inset-bottom,0px))!important}
+/* indicador de batimento sai do canto para não cobrir os botões */
+html body #hbt-icon{bottom:auto!important;left:12px!important;top:calc(64px + env(safe-area-inset-top,0px))!important}
 </style>
 </head>
 <body>
@@ -14513,7 +14533,7 @@ onAuthStateChanged(auth,u=>{let b=$("#tt-btn");
     b.title='Desempenho: '+(m==='auto'?'automático':m==='on'?'modo leve (mais FPS)':'efeitos completos')+(d.classList.contains('perf-lite')?' — leve ativo':'');
     b.setAttribute('aria-label',b.title)}
   b.onclick=function(){var m=window.__perfMode(),n=order[(order.indexOf(m)+1)%order.length];window.__perfSet(n);paint();if(n==='auto')schedule(600)};
-  paint();(document.body||d).appendChild(b);
+  paint();
 
   /* 3. detector de FPS: se o aparelho não aguenta, liga o modo leve sozinho */
   function sample(ms,cb){
@@ -14536,6 +14556,22 @@ onAuthStateChanged(auth,u=>{let b=$("#tt-btn");
   }
   function schedule(ms){setTimeout(check,ms)}
   if(document.readyState==='complete')schedule(1500);else addEventListener('load',function(){schedule(1500)});
+
+  /* 4. painel único para os botões flutuantes do canto (sem sobreposição) */
+  var dock=document.createElement('div');dock.id='pf-dock';
+  var row=document.createElement('div');row.className='pf-row';dock.appendChild(row);
+  var pills=['perf-btn','am-btn','rl-amb-toggle'],rounds=['dc-spk','dc-rx','dc-hzb','dc-mapb'];
+  function adopt(){
+    pills.forEach(function(id){var e=document.getElementById(id);if(e&&e.parentNode!==dock)dock.insertBefore(e,row)});
+    rounds.forEach(function(id){var e=document.getElementById(id);if(e&&e.parentNode!==row)row.appendChild(e)});
+  }
+  function measure(){document.documentElement.style.setProperty('--pf-dock-h',dock.offsetHeight+'px')}
+  document.body.appendChild(dock);
+  adopt();measure();
+  try{new MutationObserver(adopt).observe(document.body,{childList:true})}catch(e){}
+  try{new ResizeObserver(measure).observe(dock)}catch(e){}
+  setInterval(adopt,1500);addEventListener('resize',measure);
+  var pb=document.getElementById('perf-btn');if(!pb){dock.insertBefore(b,row)}
 })();
 </script>
 </body>
