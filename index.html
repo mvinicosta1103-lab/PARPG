@@ -3734,6 +3734,11 @@ html body #hbt-icon{bottom:auto!important;left:12px!important;top:calc(64px + en
 .sk-none{color:#555}
 .sk-del{margin-left:8px;background:none;border:none;color:#a33;cursor:pointer;font-size:0.75rem}
 .sk-del:hover{color:#ff4444}
+.sk-unk{color:#8a8a8a;font-style:italic}
+.sk-real{display:block;color:#555;font-size:0.62rem;font-style:normal;line-height:1.1}
+.sk-table tr.sk-unknown-row td{color:#777}
+.sk-table tr.sk-unknown-row .sk-sel:disabled,.sk-table tr.sk-unknown-row .sk-bonus:disabled{opacity:.4;cursor:not-allowed}
+.sk-table tr.sk-unknown-row .sk-dice{color:#555}
 .sk-admin{background:rgba(0,0,0,0.3);border:1px solid rgba(167,128,255,0.25);border-radius:9px;padding:12px;margin-bottom:14px}
 .sk-admin h3{color:#a780ff;font-size:0.85rem;margin-bottom:10px}
 .sk-admin-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -5720,6 +5725,7 @@ window.cancelNameEdit = function(id){ document.getElementById(id+'-name-editor')
    ============================================================ */
 const SKILL_CAP_ABBR = {FOR:'Força',AGI:'Agilidade',RES:'Resistência',PRE:'Precisão',VIT:'Vitalidade',FLE:'Flexibilidade',PER:'Percepção',COO:'Coordenação',EQUI:'Equilíbrio',INT:'Intelecto'};
 const SKILL_LEVELS = ['Destreinado','Discente','Sênior','Veterano','Mestre'];
+const SKILL_UNKNOWN = 'Desconhecido';   /* padrão: o jogador ainda não tem a perícia → nenhum dado é rolado (lvl = -1) */
 const DEFAULT_LEVEL_DICE = [4,6,8,10,12];   /* faces do dado de cada nível: Destreinado d4 … Mestre d12 */
 const DEFAULT_PERICIAS_RAW = [
  ['Acrobacia','AGI EQUI',0],['Adestramento','INT PER',0],['Artes','INT COO',0],
@@ -5780,31 +5786,38 @@ function skillCalc(id, s, c){
     const opts = (s.caps||[]).map(ab=>{ const cp=caps.find(x=>x.name===SKILL_CAP_ABBR[ab]); return {ab, val:cp?(parseInt(cp.value)||0):0}; });
     const p = (c.skillProg||{})[s.id] || {};
     const sel = opts.find(o=>o.ab===p.cap) || opts.reduce((b,o)=>(!b||o.val>b.val)?o:b, null);
-    const lvl = Math.min(SKILL_LEVELS.length-1, Math.max(0, parseInt(p.lvl)||0));
-    const bonus = parseInt(p.bonus)||0;
-    const faces = getLevelDice()[lvl];
+    const rawLvl = (p.lvl===undefined||p.lvl===null||p.lvl==='') ? NaN : parseInt(p.lvl);
+    const rawBonus = parseInt(p.bonus)||0;
+    /* sem nível salvo = Desconhecido (-1); fichas antigas que já tinham bônus continuam como Destreinado */
+    let lvl = isNaN(rawLvl) ? (rawBonus ? 0 : -1) : rawLvl;
+    lvl = Math.min(SKILL_LEVELS.length-1, Math.max(-1, lvl));
+    const unknown = lvl < 0;
+    const bonus = unknown ? 0 : rawBonus;
+    const faces = unknown ? 0 : getLevelDice()[lvl];
     const n = sel ? sel.val : 0;
     const dice = n>=2 ? `${n}d20 (maior)` : (n===1 ? '1d20' : '2d20 (menor)');
     const sign = bonus<0 ? ' − '+Math.abs(bonus) : (bonus>0 ? ' + '+bonus : '');
-    return {opts, sel, lvl, bonus, faces, n, total:bonus, dice, text: `${dice} + 1d${faces}${sign}`, kit:!!p.kit};
+    return {opts, sel, lvl, unknown, bonus, faces, n, total:bonus, dice, text: unknown ? '—' : `${dice} + 1d${faces}${sign}`, kit:!!p.kit};
 }
 function buildSkillTable(id, c, admin){
     const list = getSkillList(), lb = getLevelDice();
     if(!list.length) return '<div class="empty-message">Nenhuma perícia cadastrada.</div>';
     const rows = list.map(s=>{
         const r = skillCalc(id, s, c);
+        const dis = r.unknown ? 'disabled' : '';
         const capCell = r.opts.length>1
-            ? `<select class="sk-sel" onchange="setSkillProg('${id}','${s.id}','cap',this.value)">${r.opts.map(o=>`<option value="${o.ab}" ${r.sel&&o.ab===r.sel.ab?'selected':''}>${o.ab} (${o.val})</option>`).join('')}</select>`
+            ? `<select class="sk-sel" ${dis} onchange="setSkillProg('${id}','${s.id}','cap',this.value)">${r.opts.map(o=>`<option value="${o.ab}" ${r.sel&&o.ab===r.sel.ab?'selected':''}>${o.ab} (${o.val})</option>`).join('')}</select>`
             : (r.opts[0] ? `${r.opts[0].ab} (${r.opts[0].val})` : '—');
-        const lvlCell = `<select class="sk-sel" onchange="setSkillProg('${id}','${s.id}','lvl',this.value)">${SKILL_LEVELS.map((n,i)=>`<option value="${i}" ${i===r.lvl?'selected':''}>${n} (1d${lb[i]})</option>`).join('')}</select>`;
+        const lvlCell = `<select class="sk-sel" onchange="setSkillProg('${id}','${s.id}','lvl',this.value)"><option value="-1" ${r.unknown?'selected':''}>${SKILL_UNKNOWN} (sem dado)</option>${SKILL_LEVELS.map((n,i)=>`<option value="${i}" ${i===r.lvl?'selected':''}>${n} (1d${lb[i]})</option>`).join('')}</select>`;
         const kitCell = s.kit
-            ? `<label class="sk-kit"><input type="checkbox" ${r.kit?'checked':''} onchange="setSkillProg('${id}','${s.id}','kit',this.checked)"> <span class="sk-need">Necessita</span></label>`
+            ? `<label class="sk-kit"><input type="checkbox" ${r.kit?'checked':''} ${dis} onchange="setSkillProg('${id}','${s.id}','kit',this.checked)"> <span class="sk-need">Necessita</span></label>`
             : '<span class="sk-none">—</span>';
-        return `<tr class="${r.lvl>0||r.bonus?'sk-trained':''}">
-            <td class="sk-name">${s.name}${admin?`<button class="sk-del" title="Remover perícia" onclick="removeGlobalSkill('${s.id}')">✕</button>`:''}</td>
+        const nameCell = r.unknown ? `<span class="sk-unk">${SKILL_UNKNOWN}</span><small class="sk-real">${s.name}</small>` : s.name;
+        return `<tr class="${r.unknown?'sk-unknown-row':'sk-trained'}">
+            <td class="sk-name">${nameCell}${admin?`<button class="sk-del" title="Remover perícia" onclick="removeGlobalSkill('${s.id}')">✕</button>`:''}</td>
             <td>${capCell}</td>
             <td>${lvlCell}</td>
-            <td><input type="number" class="sk-bonus" value="${r.bonus}" onchange="setSkillProg('${id}','${s.id}','bonus',this.value)"></td>
+            <td><input type="number" class="sk-bonus" value="${r.bonus}" ${dis} onchange="setSkillProg('${id}','${s.id}','bonus',this.value)"></td>
             <td>${kitCell}</td>
             <td class="sk-dice">${r.text}</td></tr>`;
     }).join('');
@@ -5902,13 +5915,14 @@ function ritCost(r, form){ return ritBase(r) + (form===1?ritExtra(r.disc):form==
 function rollOcultismo(id){
     const c=getC(id), s=getSkillList().find(x=>x.id==='ocultismo');
     let n=1, bonus=0, faces=getLevelDice()[0];
-    if(s){ const k=skillCalc(id,s,c); bonus=k.bonus; n=k.sel?k.sel.val:0; faces=k.faces; }
+    if(s){ const k=skillCalc(id,s,c); if(k.unknown) return {unknown:true,rolls:[],pick:0,faces:0,die:0,bonus:0,total:0}; bonus=k.bonus; n=k.sel?k.sel.val:0; faces=k.faces; }
     const rolls=Array.from({length:n>=1?n:2},()=>1+Math.floor(Math.random()*20));
     const pick=n>=1?Math.max(...rolls):Math.min(...rolls);
     const die=1+Math.floor(Math.random()*faces);
     return {rolls,pick,faces,die,bonus,total:pick+die+bonus};
 }
 function ritRollText(r, dt){
+    if(r.unknown) return `Ocultismo: ${SKILL_UNKNOWN} — nenhum dado rolado vs DT ${dt} — FALHOU`;
     const t=`Ocultismo: [${r.rolls.join(', ')}] → ${r.pick} + 1d${r.faces}(${r.die})${r.bonus?(r.bonus>0?' + ':' − ')+Math.abs(r.bonus):''} = ${r.total} vs DT ${dt}`;
     return t+(r.total>=dt?' — PASSOU':' — FALHOU');
 }
@@ -6207,12 +6221,13 @@ async function jointRollCore(id, partners, skillId, title, out, ov){
         const d=await charForRoll(pid); if(!d){ missing.push(charLabel(pid)); continue; }
         const lv=Math.min(...all.filter(x=>x!==pid).map(o=>relLevel(pid,o,ov))), rf=REL_DICE[lv-1];
         const k=skillCalc(pid,sk,d);
+        if(k.unknown){ lines.push(`${charLabel(pid)}: ${SKILL_UNKNOWN} — não tem a perícia, nenhum dado rolado`); continue; }
         const rolls=Array.from({length:k.n>=1?k.n:2},()=>R(20));
         pool.push(...(k.n>=1?rolls:[Math.min(...rolls)]));
         const die=R(k.faces), rdie=R(rf); trainSum+=die; flat+=k.bonus; relSum+=rdie; relTxt.push(`1d${rf}=${rdie}`);
         lines.push(`${charLabel(pid)}: d20 [${rolls.join(', ')}]${k.n>=1?'':' (menor)'} · treino ${SKILL_LEVELS[k.lvl]} 1d${k.faces} = ${die} · relação nível ${lv} 1d${rf} = ${rdie}${k.bonus?` · bônus ${k.bonus>0?'+':''}${k.bonus}`:''}`);
     }
-    if(!pool.length){ out.textContent='Não foi possível ler as fichas dos participantes.'; return; }
+    if(!pool.length){ out.innerHTML=lines.length?lines.map(ritEsc).join('<br>')+'<br><em>Ninguém tem essa perícia — nenhum dado foi rolado.</em>':'Não foi possível ler as fichas dos participantes.'; return; }
     const pick=Math.max(...pool), total=pick+relSum+trainSum+flat;
     const msg=`Em conjunto (${title}) · ${sk.name}: maior d20 ${pick} + relações [${relTxt.join(', ')}] (${relSum}) + treinamentos ${trainSum}${flat?` + bônus ${flat}`:''} = ${total}`;
     out.innerHTML=lines.map(ritEsc).join('<br>')+`<br><b>Maior d20: ${pick}</b> + <b>Relações: ${relSum}</b> + <b>Treinamentos: ${trainSum}</b>${flat?` + <b>Bônus: ${flat}</b>`:''}<div class="jt-total">= ${total}</div>`+(missing.length?`<br><em>Sem acesso à ficha de: ${ritEsc(missing.join(', '))}</em>`:'');
@@ -10307,7 +10322,7 @@ function buildMasterCharCard(id){
     const hpPct=hpMax>0?Math.min(100,hpCur/hpMax*100):0, spPct=spMax>0?Math.min(100,spCur/spMax*100):0;
     const baseHp=getBaseStat(id,'hp'), baseSp=getBaseStat(id,'sp');
     const capsHTML=caps.map(cap=>`<span class="master-cap-pill ${cap.value===0?'zero':''}">${cap.icon}${cap.name.substring(0,3)} ${cap.value}</span>`).join('');
-    const skillsHTML=(()=>{const t=getSkillList().map(s=>({s,r:skillCalc(id,s,c)})).filter(x=>x.r.lvl>0||x.r.bonus);return t.length?t.map(x=>`<span class="master-skill-tag">${x.s.name} ${x.r.text}</span>`).join(''):'<span class="master-section-empty">Nenhuma perícia treinada</span>';})();
+    const skillsHTML=(()=>{const t=getSkillList().map(s=>({s,r:skillCalc(id,s,c)})).filter(x=>!x.r.unknown);return t.length?t.map(x=>`<span class="master-skill-tag">${x.s.name} ${x.r.text}</span>`).join(''):'<span class="master-section-empty">Nenhuma perícia treinada</span>';})();
     const elemOpts = Object.entries(ELEMENTS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
     const pStatus = presenceStatusOf(id);
     const isDisabled = c.disabled === true;
@@ -10340,7 +10355,7 @@ function buildMasterCharCard(id){
             <span class="master-stat-pill">PD ${pd<10?'0'+pd:pd}</span>
             <span class="master-stat-pill">Base HP ${baseHp}</span>
             <span class="master-stat-pill">Base SP ${baseSp}</span>
-            <span class="master-stat-pill">${Object.values(c.skillProg||{}).filter(p=>p&&((p.lvl|0)>0||(p.bonus|0))).length} perícias</span>
+            <span class="master-stat-pill">${getSkillList().filter(s=>!skillCalc(id,s,c).unknown).length} perícias</span>
             <span class="master-stat-pill">${(c.abilities||[]).length} hab.</span>
             <span class="master-stat-pill">${(c.passives||[]).length} pass.</span>
             <span class="master-stat-pill">${(c.notes||[]).length} notas</span>
