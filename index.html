@@ -466,6 +466,20 @@
         .soul-pct { font-size: 2.5rem; font-weight: 700; color: white; text-shadow: 0 0 20px var(--soul); font-family: 'Courier New', monospace; transition: all 0.3s; }
         .soul-fill { background: linear-gradient(90deg, #005580, #0099cc, var(--soul)); box-shadow: 0 0 12px rgba(0,212,255,0.5); }
 
+        /* ── Extras temporários ── */
+        .bar-bg,.custom-bar-bg{position:relative;}
+        .extra-seg{position:absolute;top:2px;bottom:2px;right:2px;border-radius:0 5px 5px 0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,200,70,.55) 0 5px,rgba(255,200,70,.25) 5px 10px);border-left:1px dashed rgba(255,215,100,.9);}
+        .extra-tag{color:#ffc846;font-size:.72em;font-weight:700;margin-left:4px;text-shadow:0 0 6px rgba(255,200,70,.5);}
+        .attr-box .extra-tag{font-size:.55em;display:block;margin:-6px 0 0;}
+        [id$="-atributos"] > .extras-container{order:4;}
+        .extras-container{border-color:rgba(255,200,70,.25)!important;}
+        .extras-container .custom-bars-title{color:#ffc846!important;}
+        .extra-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,200,70,.2);border-radius:8px;}
+        .extra-row.off{opacity:.45;filter:grayscale(.6);}
+        .extra-row .extra-name{flex:1;min-width:110px;font-weight:700;color:#ffd978;}
+        .extra-row .extra-chip{font-family:'Courier New',monospace;font-weight:700;color:#ffc846;background:rgba(255,200,70,.12);border:1px solid rgba(255,200,70,.35);border-radius:999px;padding:2px 10px;}
+        .extra-row button{cursor:pointer;}
+        .extra-empty{color:#777;font-size:.8rem;text-align:center;padding:8px;}
         .custom-bars-container {
             margin: 28px 0;
             padding: 22px;
@@ -4766,14 +4780,25 @@ function getBaseStat(id, stat){
     return 0;
 }
 
+/* ── EXTRAS TEMPORÁRIOS: bônus ativos somados ao máximo (HP/SP) ou ao valor exibido (CP/PD/DP) ── */
+function getExtras(id){ const c=getC(id); return Array.isArray(c.extras)?c.extras:[]; }
+function getExtraSum(id, stat){
+    return getExtras(id).reduce((a,e)=> (e && e.active!==false && e.stat===stat) ? a+(parseInt(e.value)||0) : a, 0);
+}
+window.getExtraSum = getExtraSum;
+function capEff(id, name){ /* valor efetivo de uma capacidade = base + extras temporários */
+    const caps = Array.isArray(getC(id).capacities) ? getC(id).capacities : [];
+    return (parseInt(caps.find(x=>x.name===name)?.value)||0) + getExtraSum(id,'cap:'+name);
+}
+window.capEff = capEff;
 function getMaxStat(id, stat){
     const c = getC(id);
     const base = getBaseStat(id, stat);
-    const caps = Array.isArray(c.capacities) ? c.capacities : [];
-    if(stat==='hp'){ const v=caps.find(x=>x.name==='Vitalidade');  return base+(v?v.value*5:0); }
-    if(stat==='sp'){ const r=caps.find(x=>x.name==='Resistência'); return base+(r?r.value*3:0); }
+    if(stat==='hp') return Math.max(0, base+capEff(id,'Vitalidade')*5+getExtraSum(id,'hp'));
+    if(stat==='sp') return Math.max(0, base+capEff(id,'Resistência')*3+getExtraSum(id,'sp'));
     return base;
 }
+window.getMaxStat = getMaxStat;
 function getMergedCaps(id, c){
     const result = DEFAULT_CAPACITIES.map(def=>({...def}));
     const saved  = Array.isArray(c?.capacities) ? c.capacities : [];
@@ -4782,7 +4807,7 @@ function getMergedCaps(id, c){
     return result;
 }
 function getCapacities(id){ return getMergedCaps(id, getC(id)); }
-window.getForca = function(id){ try{ const c=charData[id]; if(!c) return 0; const f=getMergedCaps(id,c).find(x=>x.name==='Força'); return f?(parseInt(f.value)||0):0; }catch(e){ return 0; } };
+window.getForca = function(id){ try{ const c=charData[id]; if(!c) return 0; const f=getMergedCaps(id,c).find(x=>x.name==='Força'); return Math.max(0,(f?(parseInt(f.value)||0):0)+getExtraSum(id,'cap:Força')); }catch(e){ return 0; } };
 
 function getCustomBars(id){
     const c = getC(id);
@@ -4799,6 +4824,7 @@ function renderChar(id){
     loadClassDisplay(id, c); loadStatUI(id, c); loadSkills(id, c); loadStatus(id, c);
     loadAbilities(id, c); loadPassives(id, c); loadNotes(id, c); loadCapacities(id, c); loadGallery(id, c);
     loadCustomBars(id, c);
+    loadExtras(id, c);
     loadRituals(id, c);
     loadTitleBadge(id, c);
     try{ window.dispatchEvent(new CustomEvent('pa-char',{detail:id})); }catch(e){}
@@ -4829,12 +4855,24 @@ function updateStatUI(id, stat, val){
     const max = getMaxStat(id, stat);
     const elV = document.getElementById(id+'-'+stat+'-val');
     const elB = document.getElementById(id+'-'+stat+'-bar');
-    if(elV) elV.textContent = val+'/'+max;
-    if(elB){ const pct=max>0?Math.min(100,val/max*100):0; elB.style.width=pct+'%'; }
+    const ex = getExtraSum(id, stat);
+    if(elV){ elV.textContent = val+'/'+max; if(ex>0){ const t=document.createElement('span'); t.className='extra-tag'; t.textContent='(+'+ex+')'; elV.appendChild(t); } }
+    if(elB){
+        const pct=max>0?Math.min(100,val/max*100):0; elB.style.width=pct+'%';
+        const bg=elB.parentElement; let seg=bg.querySelector('.extra-seg');
+        if(ex>0 && max>0){
+            if(!seg){ seg=document.createElement('div'); seg.className='extra-seg'; bg.appendChild(seg); }
+            seg.style.width='calc((100% - 4px) * '+(Math.min(ex,max)/max)+')';
+            seg.title='Extra temporário: +'+ex;
+        } else if(seg){ seg.remove(); }
+    }
     updateConnectionInfo(id, getC(id));
 }
 function updateSimpleUI(id, stat, val){
-    const el = document.getElementById(id+'-'+stat); if(el) el.textContent = val<10 ? '0'+val : val;
+    const el = document.getElementById(id+'-'+stat); if(!el) return;
+    const ex = getExtraSum(id, stat), tot = Math.max(0, val+ex);
+    el.textContent = tot<10 ? '0'+tot : tot;
+    if(ex!==0){ const t=document.createElement('span'); t.className='extra-tag'; t.textContent='('+val+(ex>0?' +':' ')+ex+')'; el.appendChild(t); }
 }
 function updateSoulUI(id, val){
     const elV=document.getElementById(id+'-soul-val'), elB=document.getElementById(id+'-soul-bar');
@@ -4843,13 +4881,14 @@ function updateSoulUI(id, val){
 function updateConnectionInfo(id, c){
     if(!c) c = getC(id);
     const caps  = Array.isArray(c.capacities) ? c.capacities : [];
-    const vit   = caps.find(x=>x.name==='Vitalidade')?.value || 0;
-    const res   = caps.find(x=>x.name==='Resistência')?.value || 0;
+    const vit   = capEff(id,'Vitalidade');
+    const res   = capEff(id,'Resistência');
     const hpBase = getBaseStat(id,'hp'), spBase = getBaseStat(id,'sp');
-    const hpTotal=hpBase+vit*5, spTotal=spBase+res*3;
+    const exHp=getExtraSum(id,'hp'), exSp=getExtraSum(id,'sp');
+    const hpTotal=hpBase+vit*5+exHp, spTotal=spBase+res*3+exSp;
     const s=(sel,t)=>{const e=document.getElementById(sel);if(e)e.textContent=t;};
     s(id+'-vitality-points',vit); s(id+'-resistance-points',res);
-    s(id+'-hp-base',hpBase); s(id+'-sp-base',spBase); s(id+'-hp-total',hpTotal); s(id+'-sp-total',spTotal);
+    s(id+'-hp-base',hpBase); s(id+'-sp-base',spBase); s(id+'-hp-total',exHp?`${hpTotal-exHp} + ${exHp} extra = ${hpTotal}`:hpTotal); s(id+'-sp-total',exSp?`${spTotal-exSp} + ${exSp} extra = ${spTotal}`:spTotal);
 }
 
 window.saveBaseStats = async function(id){
@@ -4860,10 +4899,10 @@ window.saveBaseStats = async function(id){
     const baseSp = Math.max(0, parseInt(spIn.value)||0);
     const c = getC(id);
     const caps = Array.isArray(c.capacities) ? c.capacities : [];
-    const vit  = caps.find(x=>x.name==='Vitalidade')?.value || 0;
-    const res  = caps.find(x=>x.name==='Resistência')?.value || 0;
-    const newMaxHp = baseHp + vit*5;
-    const newMaxSp = baseSp + res*3;
+    const vit  = capEff(id,'Vitalidade');
+    const res  = capEff(id,'Resistência');
+    const newMaxHp = baseHp + vit*5 + getExtraSum(id,'hp');
+    const newMaxSp = baseSp + res*3 + getExtraSum(id,'sp');
     const curHp = c.stats?.hp !== undefined ? c.stats.hp : baseHp;
     const curSp = c.stats?.sp !== undefined ? c.stats.sp : baseSp;
     const updates = {};
@@ -4913,20 +4952,23 @@ function loadCustomBars(id, c){
         return;
     }
     list.innerHTML = bars.map(b => {
-        const cur = (b.current !== undefined) ? b.current : b.max;
-        const pct = b.max > 0 ? Math.min(100, (cur)/b.max*100) : 0;
+        const xb = getExtraSum(id,'bar:'+b.id), bmax = Math.max(0, b.max + xb);
+        const cur = Math.min(bmax, (b.current !== undefined) ? b.current : b.max);
+        const pct = bmax > 0 ? Math.min(100, cur/bmax*100) : 0;
+        const seg = (xb>0 && bmax>0) ? `<div class="extra-seg" title="Extra temporário: +${xb}" style="width:calc((100% - 4px) * ${Math.min(xb,bmax)/bmax});"></div>` : '';
+        const xtag = xb ? `<span class="extra-tag">(${xb>0?'+':''}${xb})</span>` : '';
         return `<div class="custom-bar-row">
             <div class="custom-bar-header-row">
                 <span class="custom-bar-name" style="color:${b.color};">${escapeHtml(b.name)}</span>
                 <div class="custom-bar-actions">
                     <button class="btn-math minus" onclick="modCustomBar('${id}','${b.id}',-1)">−</button>
-                    <span class="custom-bar-values">${cur}/${b.max}</span>
+                    <span class="custom-bar-values">${cur}/${bmax}${xtag}</span>
                     <button class="btn-math plus" onclick="modCustomBar('${id}','${b.id}',1)">+</button>
                     <button class="btn-remove" onclick="removeCustomBar('${id}','${b.id}')" title="Remover barra">✕</button>
                 </div>
             </div>
             <div class="custom-bar-bg">
-                <div class="custom-bar-fill" style="width:${pct}%;background:linear-gradient(90deg, ${b.color}55, ${b.color});box-shadow:0 0 8px ${b.color}66;"></div>
+                <div class="custom-bar-fill" style="width:${pct}%;background:linear-gradient(90deg, ${b.color}55, ${b.color});box-shadow:0 0 8px ${b.color}66;"></div>${seg}
             </div>
         </div>`;
     }).join('');
@@ -4997,10 +5039,125 @@ window.modCustomBar = async function(id, barId, dir){
     const idx = bars.findIndex(b => b.id === barId);
     if(idx < 0) return;
     const cur = (bars[idx].current !== undefined) ? bars[idx].current : bars[idx].max;
-    const newVal = Math.max(0, Math.min(bars[idx].max, cur + dir*mod));
+    const newVal = Math.max(0, Math.min(Math.max(0,bars[idx].max+getExtraSum(id,'bar:'+bars[idx].id)), cur + dir*mod));
     bars[idx].current = newVal;
     await fbUpdate(id, 'customBars', bars);
     writeLog('BARRA', `"${bars[idx].name}" ${cur} → ${newVal}`, id);
+};
+
+/* ═══════════ EXTRAS TEMPORÁRIOS ═══════════ */
+const EXTRA_STATS = { hp:'HP', sp:'SP', cp:'CP', pd:'PD', dp:'DP' };
+function extraOptions(id, scope){
+    if(scope==='cap'){
+        const caps = getMergedCaps(id, getC(id));
+        return caps.map(k=>`<option value="cap:${escapeHtml(k.name)}">${escapeHtml(k.name)}</option>`).join('');
+    }
+    const bars = getCustomBars(id);
+    return `<optgroup label="Atributos">${Object.entries(EXTRA_STATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</optgroup>`
+      + (bars.length ? `<optgroup label="Barras personalizadas">${bars.map(b=>`<option value="bar:${b.id}">${escapeHtml(b.name)}</option>`).join('')}</optgroup>` : '');
+}
+function extraLabel(id, stat){
+    stat = String(stat||'');
+    if(EXTRA_STATS[stat]) return EXTRA_STATS[stat];
+    if(stat.startsWith('bar:')){ const b=getCustomBars(id).find(x=>x.id===stat.slice(4)); return b?b.name:'(barra removida)'; }
+    if(stat.startsWith('cap:')) return stat.slice(4);
+    return stat;
+}
+/* quanto o extra mexe no HP/SP/barra atual ao entrar (efeito "enche junto") */
+function extraDeltas(e){
+    const v = parseInt(e.value)||0, d = {};
+    if(e.stat==='hp') d.hp=v; else if(e.stat==='cap:Vitalidade') d.hp=v*5;
+    if(e.stat==='sp') d.sp=v; else if(e.stat==='cap:Resistência') d.sp=v*3;
+    if(String(e.stat).startsWith('bar:')) d.bar=[e.stat.slice(4), v];
+    return d;
+}
+const isCapExtra = e => String(e?.stat||'').startsWith('cap:');
+function renderExtraList(id, listId, items, emptyMsg){
+    const list = document.getElementById(listId); if(!list) return;
+    if(!items.length){ list.innerHTML = `<div class="extra-empty">${emptyMsg}</div>`; return; }
+    list.innerHTML = items.map(e=>{
+        const v=parseInt(e.value)||0, on=e.active!==false;
+        return `<div class="extra-row ${on?'':'off'}">
+            <span class="extra-name">${escapeHtml(e.name||'Extra')}</span>
+            <span class="extra-chip">${v>=0?'+':''}${v} ${escapeHtml(extraLabel(id,e.stat))}</span>
+            <button class="btn-math ${on?'minus':'plus'}" onclick="toggleExtra('${id}','${e.id}')" title="${on?'Desativar (mantém salvo)':'Reativar'}">${on?'⏸':'▶'}</button>
+            <button class="btn-remove" onclick="removeExtra('${id}','${e.id}')" title="Remover extra">✕</button>
+        </div>`;
+    }).join('');
+}
+function loadExtras(id, c){
+    const ex = Array.isArray(c?.extras) ? c.extras : [];
+    renderExtraList(id, id+'-extras-list', ex.filter(e=>!isCapExtra(e)), 'Nenhum extra ativo. Use "+ Novo Extra" para uma transformação, buff ou bônus temporário.');
+    renderExtraList(id, id+'-cap-extras-list', ex.filter(isCapExtra), 'Nenhum bônus temporário de capacidade.');
+}
+window.toggleExtraEditor = function(id, scope){
+    scope = scope||'attr';
+    const ed = document.getElementById(id+(scope==='cap'?'-cap-extra-editor':'-extra-editor')); if(!ed) return;
+    if(ed.style.display==='none' || !ed.style.display){
+        ed.style.display='block';
+        ed.innerHTML = `
+            <div class="custom-bar-editor-grid">
+                <div><label class="form-label">Nome (origem)</label><input class="form-input" id="${id}-ex-${scope}-name" placeholder="Ex: Forma Bestial, Bênção..." maxlength="32"></div>
+                <div><label class="form-label">Atributo</label><select class="form-input" id="${id}-ex-${scope}-stat">${extraOptions(id,scope)}</select></div>
+                <div><label class="form-label">Valor extra</label><input type="number" class="form-input" id="${id}-ex-${scope}-val" value="${scope==='cap'?2:30}"></div>
+            </div>
+            <div style="font-size:.72rem;color:#888;margin:-2px 0 8px;">${scope==='cap' ? 'Soma ao valor da capacidade enquanto ativo. Vitalidade/Resistência também elevam o HP/SP máximo (e o atual sobe junto); pausar ou remover devolve o valor original.' : 'HP/SP/barras: sobe o máximo e já enche o extra; ao remover/pausar, o atual é limitado ao novo máximo. CP/PD/DP: somam ao valor exibido.'}</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button class="class-save-btn" onclick="addExtra('${id}','${scope}')">✓ Aplicar Extra</button>
+                <button class="class-cancel-btn" onclick="toggleExtraEditor('${id}','${scope}')">Cancelar</button>
+            </div>`;
+        setTimeout(()=>document.getElementById(id+'-ex-'+scope+'-name')?.focus(),60);
+    } else { ed.style.display='none'; ed.innerHTML=''; }
+};
+/* grava extras + ajusta HP/SP atual de forma atômica */
+async function saveExtras(id, newExtras, delta){
+    /* delta: {hp,sp,bar:[barId,valor]} — quanto o atual sobe junto com o novo máximo */
+    delta = delta || {};
+    const c = getC(id);
+    const sum=(st)=>newExtras.reduce((a,e)=>(e.active!==false&&e.stat===st)?a+(parseInt(e.value)||0):a,0);
+    const rawCap=(n)=>parseInt((Array.isArray(c.capacities)?c.capacities:[]).find(x=>x.name===n)?.value)||0;
+    const maxHp=Math.max(0,getBaseStat(id,'hp')+(rawCap('Vitalidade')+sum('cap:Vitalidade'))*5+sum('hp'));
+    const maxSp=Math.max(0,getBaseStat(id,'sp')+(rawCap('Resistência')+sum('cap:Resistência'))*3+sum('sp'));
+    const curHp = c.stats?.hp!==undefined?c.stats.hp:CHAR_DEFS[id].hp, curSp = c.stats?.sp!==undefined?c.stats.sp:CHAR_DEFS[id].sp;
+    const updates = {};
+    updates['characters/'+id+'/extras'] = newExtras;
+    updates['characters/'+id+'/stats/hp'] = Math.max(0,Math.min(maxHp, curHp+(delta.hp||0)));
+    updates['characters/'+id+'/stats/sp'] = Math.max(0,Math.min(maxSp, curSp+(delta.sp||0)));
+    const bars = getCustomBars(id).map(b=>{
+        const mx = Math.max(0, b.max + sum('bar:'+b.id));
+        const cur = (b.current!==undefined?b.current:b.max) + ((delta.bar&&delta.bar[0]===b.id)?delta.bar[1]:0);
+        return {...b, current: Math.max(0, Math.min(mx, cur))};
+    });
+    if(bars.length) updates['characters/'+id+'/customBars'] = bars;
+    updates['characters/'+id+'/lastModified'] = Date.now();
+    try{ await update(ref(db), updates); showStatus('Extras salvos','saved'); }
+    catch(e){ showStatus('Erro ao salvar','error'); }
+}
+window.addExtra = async function(id, scope){
+    scope = scope||'attr';
+    const name = document.getElementById(id+'-ex-'+scope+'-name')?.value.trim();
+    const stat = document.getElementById(id+'-ex-'+scope+'-stat')?.value || (scope==='cap'?'cap:Força':'hp');
+    const value = parseInt(document.getElementById(id+'-ex-'+scope+'-val')?.value)||0;
+    if(!name){ alert('Digite um nome para o extra.'); return; }
+    if(!value){ alert('Informe um valor diferente de zero.'); return; }
+    const ex = [...getExtras(id)];
+    if(ex.length>=20){ alert('Limite de 20 extras atingido.'); return; }
+    ex.push({ id:'ex_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, stat, value, active:true });
+    await saveExtras(id, ex, extraDeltas(ex[ex.length-1]));   /* o extra já entra "cheio" na barra */
+    writeLog('EXTRA+', `"${name}" ${value>0?'+':''}${value} ${extraLabel(id,stat)}`, id);
+    toggleExtraEditor(id, scope);
+};
+window.toggleExtra = async function(id, exId){
+    const ex = getExtras(id).map(e=>({...e})); const e = ex.find(x=>x.id===exId); if(!e) return;
+    e.active = (e.active===false);
+    await saveExtras(id, ex, e.active ? extraDeltas(e) : {});
+    writeLog(e.active?'EXTRA▶':'EXTRA⏸', `"${e.name}"`, id);
+};
+window.removeExtra = async function(id, exId){
+    const e = getExtras(id).find(x=>x.id===exId); if(!e) return;
+    if(!confirm(`Remover o extra "${e.name}"?`)) return;
+    await saveExtras(id, getExtras(id).filter(x=>x.id!==exId), {});
+    writeLog('EXTRA-', `Removeu "${e.name}"`, id);
 };
 
 /* ═══════════ OVERLAYS ═══════════ */
@@ -5783,7 +5940,7 @@ function getLevelDice(){
 /* Calcula dado de capacidade + dado de treinamento + bônus fixo */
 function skillCalc(id, s, c){
     const caps = getMergedCaps(id, c);
-    const opts = (s.caps||[]).map(ab=>{ const cp=caps.find(x=>x.name===SKILL_CAP_ABBR[ab]); return {ab, val:cp?(parseInt(cp.value)||0):0}; });
+    const opts = (s.caps||[]).map(ab=>{ const cp=caps.find(x=>x.name===SKILL_CAP_ABBR[ab]); return {ab, val:cp?((parseInt(cp.value)||0)+getExtraSum(id,'cap:'+cp.name)):0}; });
     const p = (c.skillProg||{})[s.id] || {};
     const sel = opts.find(o=>o.ab===p.cap) || opts.reduce((b,o)=>(!b||o.val>b.val)?o:b, null);
     const rawLvl = (p.lvl===undefined||p.lvl===null||p.lvl==='') ? NaN : parseInt(p.lvl);
@@ -6728,20 +6885,22 @@ function loadCapacities(id, c){
     if(extra) extra.innerHTML = '';
     let total = 0;
     caps.forEach((cap,i)=>{
-        total += cap.value||0;
+        const xb = getExtraSum(id,'cap:'+cap.name), eff = Math.max(0,(cap.value||0)+xb);
+        const xtag = xb ? `<span class="extra-tag" style="display:block;font-size:.5em;margin:0;">(${xb>0?'+':''}${xb})</span>` : '';
+        total += eff;
         const pos = CAP_HEX_POS[cap.name];
         if(pos){
             const cell = document.createElement('div');
-            cell.className = 'cap-hex-cell' + (cap.value>0 ? ' active' : '');
+            cell.className = 'cap-hex-cell' + (eff>0 ? ' active' : '');
             cell.title = cap.name + (cap.desc ? ' — ' + cap.desc : '');
             cell.style.left = (pos[0]/CAP_HEX_W*100).toFixed(2)+'%';
             cell.style.top  = (pos[1]/CAP_HEX_H*100).toFixed(2)+'%';
-            cell.innerHTML = `<div class="cap-hex-val" id="${id}-cap-val-${i}">${cap.value||0}</div><div class="cap-hex-ctrl"><button class="cap-hex-btn" onclick="modCapacity('${id}',${i},-1)">−</button><button class="cap-hex-btn" onclick="modCapacity('${id}',${i},1)">+</button></div>`;
+            cell.innerHTML = `<div class="cap-hex-val" id="${id}-cap-val-${i}">${eff}${xtag}</div><div class="cap-hex-ctrl"><button class="cap-hex-btn" onclick="modCapacity('${id}',${i},-1)">−</button><button class="cap-hex-btn" onclick="modCapacity('${id}',${i},1)">+</button></div>`;
             wrap.appendChild(cell);
         } else if(extra){
             // capacidades personalizadas (fora dos 10 hexágonos) continuam como cartões
-            const node=document.createElement('div'); node.className='tree-node'+(cap.value>0?' active':''); node.title=cap.desc||'';
-            node.innerHTML=`<span class="node-icon">${cap.icon||''}</span><div class="node-name">${cap.name}</div><div class="node-value" id="${id}-cap-val-${i}">${cap.value||0}</div><div class="node-controls"><button class="node-btn minus" onclick="modCapacity('${id}',${i},-1)">−</button><button class="node-btn plus" onclick="modCapacity('${id}',${i},1)">+</button></div>`;
+            const node=document.createElement('div'); node.className='tree-node'+(eff>0?' active':''); node.title=cap.desc||'';
+            node.innerHTML=`<span class="node-icon">${cap.icon||''}</span><div class="node-name">${cap.name}</div><div class="node-value" id="${id}-cap-val-${i}">${eff}${xtag}</div><div class="node-controls"><button class="node-btn minus" onclick="modCapacity('${id}',${i},-1)">−</button><button class="node-btn plus" onclick="modCapacity('${id}',${i},1)">+</button></div>`;
             extra.appendChild(node);
         }
     });
@@ -10099,6 +10258,15 @@ function buildCharHTML(id){
                 <div class="attr-box"><small>PD</small><span id="${id}-pd">—</span><div class="controls"><button class="btn-math minus" onclick="modSimple('${id}','pd',-1)">−</button><button class="btn-math plus" onclick="modSimple('${id}','pd', 1)">+</button></div></div>
                 <div class="attr-box"><small>DP</small><span id="${id}-dp">—</span><div class="controls"><button class="btn-math minus" onclick="modSimple('${id}','dp',-1)">−</button><button class="btn-math plus" onclick="modSimple('${id}','dp', 1)">+</button></div></div>
             </div>
+
+            <div class="custom-bars-container extras-container">
+                <div class="custom-bars-header">
+                    <span class="custom-bars-title">⚡ Extras Temporários ⚡</span>
+                    <button class="custom-bar-add-btn" onclick="toggleExtraEditor('${id}','attr')">+ Novo Extra</button>
+                </div>
+                <div id="${id}-extra-editor" class="custom-bar-editor" style="display:none;"></div>
+                <div id="${id}-extras-list"></div>
+            </div>
         </div>
 
         <div id="${id}-pericias" class="char-tab-content">
@@ -10200,6 +10368,14 @@ function buildCharHTML(id){
                 <div class="capacity-mod"><label>Modificador:</label><input type="number" id="mod-${id}-cap" value="1" min="1"><small style="color:#555;font-size:0.75rem;margin-left:6px;">pts/clique</small></div>
                 <div class="cap-hex-wrap" id="${id}-capacities-grid"></div>
                 <div class="tree-grid" id="${id}-capacities-extra"></div>
+                <div class="custom-bars-container extras-container" style="margin-top:16px;">
+                    <div class="custom-bars-header">
+                        <span class="custom-bars-title">⚡ Capacidades Temporárias ⚡</span>
+                        <button class="custom-bar-add-btn" onclick="toggleExtraEditor('${id}','cap')">+ Novo Extra</button>
+                    </div>
+                    <div id="${id}-cap-extra-editor" class="custom-bar-editor" style="display:none;"></div>
+                    <div id="${id}-cap-extras-list"></div>
+                </div>
                 <div class="tree-description">
                     <div class="tree-desc-title">Conexões do Sistema</div>
                     <div class="tree-desc-text"><strong>Vitalidade:</strong> Cada ponto aumenta HP máximo em 5 (bônus sobre o HP Base).<br><strong>Resistência:</strong> Cada ponto aumenta SP máximo em 3 (bônus sobre o SP Base).<br>O HP/SP Base é definido no seletor da aba Atributos e é igual para todos os personagens por padrão.<br><strong>Intelecto, Coordenação, Equilíbrio</strong> e demais capacidades ampliam habilidades específicas conforme o sistema narrativo.</div>
@@ -10305,7 +10481,7 @@ function buildMasterPassivesList(id,c){
 }
 function buildMasterCapsList(id,c){
     const caps=getMergedCaps(id,c);
-    return caps.map((cap,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="font-size:1rem;">${cap.icon}</span><span style="flex:1;font-size:0.72rem;color:#bbb;">${cap.name}</span><button onclick="masterModCap('${id}',${i},-1)" style="width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:white;cursor:pointer;font-size:0.8rem;">−</button><span id="mcast-${id}-${i}" style="font-family:'Courier New',monospace;font-size:0.9rem;color:white;min-width:20px;text-align:center;">${cap.value}</span><button onclick="masterModCap('${id}',${i},1)" style="width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:white;cursor:pointer;font-size:0.8rem;">+</button></div>`).join('');
+    return caps.map((cap,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="font-size:1rem;">${cap.icon}</span><span style="flex:1;font-size:0.72rem;color:#bbb;">${cap.name}</span><button onclick="masterModCap('${id}',${i},-1)" style="width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:white;cursor:pointer;font-size:0.8rem;">−</button><span id="mcast-${id}-${i}" style="font-family:'Courier New',monospace;font-size:0.9rem;color:white;min-width:20px;text-align:center;">${cap.value}${getExtraSum(id,'cap:'+cap.name)?'<span class="extra-tag">('+(getExtraSum(id,'cap:'+cap.name)>0?'+':'')+getExtraSum(id,'cap:'+cap.name)+')</span>':''}</span><button onclick="masterModCap('${id}',${i},1)" style="width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:white;cursor:pointer;font-size:0.8rem;">+</button></div>`).join('');
 }
 function buildMasterNotesList(id,c){
     const notes=Array.isArray(c?.notes)?c.notes:[];
@@ -10569,10 +10745,10 @@ window.masterSaveBaseStats = async function(id){
     const baseSp = Math.max(0, parseInt(spIn.value)||0);
     const c = getC(id);
     const caps = Array.isArray(c.capacities) ? c.capacities : [];
-    const vit  = caps.find(x=>x.name==='Vitalidade')?.value || 0;
-    const res  = caps.find(x=>x.name==='Resistência')?.value || 0;
-    const newMaxHp = baseHp + vit*5;
-    const newMaxSp = baseSp + res*3;
+    const vit  = capEff(id,'Vitalidade');
+    const res  = capEff(id,'Resistência');
+    const newMaxHp = baseHp + vit*5 + getExtraSum(id,'hp');
+    const newMaxSp = baseSp + res*3 + getExtraSum(id,'sp');
     const curHp = c.stats?.hp !== undefined ? c.stats.hp : baseHp;
     const curSp = c.stats?.sp !== undefined ? c.stats.sp : baseSp;
     const updates = {};
@@ -14276,7 +14452,7 @@ function watch(L){if(isM()||W[L.t+L.id])return;W[L.t+L.id]=1;onValue(ref(db,(L.t
 const ptr2=new Map(),ptr3=new Map();
 function V(t){const L=t.L;let n=t.n,hp=t.hp,mx=t.mx,im=t.i;
   if(L?.t==="cr"&&CR[L.id]){const c=CR[L.id];n=n||c.name;mx=c.maxHp;hp=c.hp??c.maxHp;im=im||c.image}
-  else if(L?.t==="ch"&&CH[L.id]){const c=CH[L.id],cap=Array.isArray(c.capacities)?c.capacities:[],vit=cap.find(x=>x.name==="Vitalidade")?.value||0;mx=(c.baseHp??100)+vit*5;hp=c.stats?.hp??mx;n=n||c.name||c.charName;im=im||c.image||c.photo||c.avatar||c.portrait||c.img}
+  else if(L?.t==="ch"&&CH[L.id]){const c=CH[L.id],cap=Array.isArray(c.capacities)?c.capacities:[],vit=cap.find(x=>x.name==="Vitalidade")?.value||0;mx=(window.getMaxStat?window.getMaxStat(L.id,"hp"):(c.baseHp??100)+vit*5);hp=c.stats?.hp??mx;n=n||c.name||c.charName;im=im||c.image||c.photo||c.avatar||c.portrait||c.img}
   const aw=!!(t.aw&&t.ad);if(aw)im=t.ad;const g=t.k==="horda"||t.k==="legiao";let sh=!!t.sh;if(L?.t==="cr")sh=!!CR[L.id]?.hpBarVisible;else if(L?.t==="ch")sh=true;const own=isM()||canMove(t);if(t.hv&&!own)sh=false;sh=sh||own;
   /* estados visuais: caido (HP 0) > machucado (HP <= limite) > despertar > normal */
   const dead=hp===0,hurt=!dead&&!aw&&mx>0&&hp!=null&&hp/mx<=(t.ht>0?t.ht:50)/100&&sh;
