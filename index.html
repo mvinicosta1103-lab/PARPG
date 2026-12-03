@@ -3299,6 +3299,10 @@ html body input:focus,html body textarea:focus,html body select:focus{outline:no
 .rl-qb{display:flex;align-items:center;gap:8px;margin-top:4px}.rl-qb span{min-width:28px;text-align:center;font-weight:700;color:var(--c)}
 .rl-qb button,.npx-pr button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.15));background:rgba(0,0,0,.45);color:var(--bone,#f0ece4);cursor:pointer;font-size:1rem;line-height:1;padding:0}
 .npx-prw{overflow-x:auto;max-width:100%}.npx-pr{border-collapse:collapse;font-size:.82rem;min-width:100%}.npx-pr th,.npx-pr td{padding:6px 8px;border-bottom:1px solid var(--line,rgba(255,255,255,.08));text-align:center;white-space:nowrap}.npx-pr th:first-child,.npx-pr td:first-child{text-align:left;position:sticky;left:0;background:rgba(10,8,8,.92)}
+.npx-ck td.npx-ck,.npx-pr td.npx-ck{background:rgba(76,201,138,.16)}.npx-pr td.npx-cf{background:rgba(232,184,106,.14)}.npx-pr td.npx-ch{opacity:.55}.npx-pr button.npx-eye{border:0;background:none;width:auto;margin-right:2px}
+.npx-lg{display:inline-block;padding:2px 8px;border-radius:8px;font-size:.72rem;font-style:normal}.npx-lg.k{background:rgba(76,201,138,.25)}.npx-lg.f{background:rgba(232,184,106,.25)}.npx-lg.h{background:rgba(255,255,255,.08)}
+.npx-who{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.npx-wc{font-size:.68rem;padding:2px 7px;border-radius:8px;border:1px solid transparent;cursor:pointer;color:var(--bone,#f0ece4)}.npx-wc.k{background:rgba(76,201,138,.3);border-color:#4cc98a}.npx-wc.f{background:rgba(232,184,106,.25);border-color:#e8b86a}.npx-wc.h{background:rgba(255,255,255,.06);opacity:.6;text-decoration:line-through}
+.npx-tosel{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.npx-tosel i{width:100%;font-size:.75rem;opacity:.8}
 .npx-pc{display:inline-flex;align-items:center;gap:4px}.npx-pc span{min-width:24px;font-weight:700}.npx-pr button.off{opacity:.4}
 .rl-box h3,.rl-tab h3{color:var(--blood,#d63a46);font-size:.9rem;letter-spacing:.18em;margin-bottom:6px}
 .rl-sub{font-size:.8rem;color:var(--ash,#a69d8d);margin-bottom:14px;font-family:var(--ui,'IM Fell English',serif);font-style:italic}
@@ -14688,9 +14692,10 @@ const K = {
 const LV = n => n <= -4 ? "Hostil extremo" : n < 0 ? "Tenso" : n === 0 ? "Neutro" : n <= 3 ? "Próximo" : "Inseparável";
 const sg = n => (n > 0 ? "+" : "") + n;
 
-let R = {}, UNSUB = {}, ED = {}, FIL = "", sig = "", lastUid = null, rafId = 0, NP = {}, FG = {};
+let R = {}, UNSUB = {}, ED = {}, FIL = "", sig = "", lastUid = null, rafId = 0, NP = {}, FG = {}, NSR = {};
+const npSrc = cid => isM() || !cid ? NP : { ...NP, ...(NSR[cid] || {}) };
 /* NPCs que o personagem conhece: liberados pelo Mestre, com nome visível, não "Desconhecido" e não esquecidos */
-const knownNpcs = cid => Object.entries(NP).filter(([nid, n]) => n && n.name && (isM() || n.vis !== false) && n.known !== "Desconhecido" && !(cid && FG[cid]?.["n_" + nid])).map(([nid, n]) => [nid, n.name]).sort((a, b) => a[1].localeCompare(b[1]));
+const knownNpcs = cid => Object.entries(npSrc(cid)).filter(([nid, n]) => n && n.name && (!isM() || n.vis || (cid && n.visTo?.[cid])) && n.known !== "Desconhecido" && !(cid && FG[cid]?.["n_" + nid])).map(([nid, n]) => [nid, n.name]).sort((a, b) => a[1].localeCompare(b[1]));
 
 const flat = () => {
   const a = [];
@@ -14794,7 +14799,7 @@ function save(f) {
   const nid = to.startsWith("n:") ? to.slice(2) : null, old = ED[sc]?.rid;
   const rid = nid ? "n_" + nid : old || "r" + Date.now().toString(36), g = fld(f, "gm");
   if (nid && old && old !== rid) set(ref(db, `characters/${from}/relations/${old}`), null).catch(() => {});
-  const v = { to: nid ? null : (to || null), npc: nid ? NP[nid]?.name || "NPC" : (to ? null : npc), ...(nid ? { nid } : {}), kind: fld(f, "kind").value, lvl: +fld(f, "lvl").value || 0, note: fld(f, "note").value.trim(), gm: g ? g.checked : (R[from]?.[rid]?.gm || false), ts: Date.now() };
+  const v = { to: nid ? null : (to || null), npc: nid ? npSrc(sc === "m" ? from : sc)[nid]?.name || "NPC" : (to ? null : npc), ...(nid ? { nid } : {}), kind: fld(f, "kind").value, lvl: +fld(f, "lvl").value || 0, note: fld(f, "note").value.trim(), gm: g ? g.checked : (R[from]?.[rid]?.gm || false), ts: Date.now() };
   set(ref(db, `characters/${from}/relations/${rid}`), v).then(() => reset(f)).catch(warn);
 }
 
@@ -14810,7 +14815,7 @@ function paintSheet(id) {
       const r = mine["n_" + nid], l = r ? r.lvl | 0 : 0, k = K[r?.kind] || K.aliado;
       return `<div class="rl-q" style="--c:${r ? k[2] : "#8d99ae"}"><b>${esc(n)}</b><small>${r ? k[1] + " · " : ""}${LV(l)}</small><div class="rl-qb"><button data-rl="q" data-f="${id}" data-n="${nid}" data-d="-1" title="Diminuir">−</button><span>${sg(l)}</span><button data-rl="q" data-f="${id}" data-n="${nid}" data-d="1" title="Aumentar">+</button></div></div>`;
     }).join("") + `</div>` : `<div class="rl-empty">Você ainda não conhece nenhum NPC. Quando o Mestre revelar alguém, ele aparece aqui.</div>`;
-    const seen = Object.entries(NP).flatMap(([nid, n]) => Object.values(n?.rel || {}).filter(x => x.to === "c_" + id && (isM() || x.vis !== false) && (n.name || isM())).map(x => ({ ...x, who: n.name || "???" })));
+    const seen = Object.entries(npSrc(id)).filter(([nid, n]) => !isM() || n.vis || n.visTo?.[id]).flatMap(([nid, n]) => Object.values(n?.rel || {}).filter(x => x.to === "c_" + id && (isM() || x.vis !== false) && (n.name || isM())).map(x => ({ ...x, who: n.name || "???" })));
     q.innerHTML += seen.length ? `<h4 class="rl-h4">Como os NPCs te veem <small>(definido pelo Mestre)</small></h4><div class="rl-qg">` + seen.map(x => { const k = K[x.kind] || K.aliado, l = x.lvl | 0; return `<div class="rl-q" style="--c:${k[2]}"><b>${esc(x.who)}</b><small>${k[1]} · ${LV(l)}</small><div class="rl-qb"><span>${sg(l)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("") + `</div>` : "";
   }
 }
@@ -14857,7 +14862,7 @@ document.addEventListener("click", e => {
   else if (a === "cancel" && f) reset(f);
   else if (a === "q") {
     const cid = b.dataset.f, nid = b.dataset.n, cur = R[cid]?.["n_" + nid] || {}, l = Math.max(-5, Math.min(5, (cur.lvl | 0) + +b.dataset.d));
-    set(ref(db, `characters/${cid}/relations/n_${nid}`), { to: null, npc: NP[nid]?.name || "NPC", nid, kind: cur.kind || (l < 0 ? "desconfianca" : "aliado"), lvl: l, note: cur.note || "", gm: !!cur.gm, ts: Date.now() }).catch(warn);
+    set(ref(db, `characters/${cid}/relations/n_${nid}`), { to: null, npc: npSrc(cid)[nid]?.name || "NPC", nid, kind: cur.kind || (l < 0 ? "desconfianca" : "aliado"), lvl: l, note: cur.note || "", gm: !!cur.gm, ts: Date.now() }).catch(warn);
   }
   else if (a === "edit") {
     const r = R[b.dataset.f]?.[b.dataset.r]; if (!r) return;
@@ -14880,6 +14885,7 @@ function sub(id) {
   if (UNSUB[id]) return;
   UNSUB[id] = onValue(ref(db, `characters/${id}/relations`), s => { R[id] = s.val() || {}; paintAll(); }, () => {});
   UNSUB["fg:" + id] = onValue(ref(db, `characters/${id}/forgot`), s => { FG[id] = s.val() || {}; fillSel(); paintAll(); }, () => {});
+  if (!isM()) UNSUB["ns:" + id] = onValue(ref(db, `characters/${id}/npcSeen`), s => { NSR[id] = s.val() || {}; fillSel(); paintAll(); }, () => {});
   if (!UNSUB.np) UNSUB.np = onValue(ref(db, isM() ? "settings/npcs" : "settings/npcPub"), s => { NP = s.val() || {}; fillSel(); paintAll(); }, () => {});
 }
 function ensure() {
@@ -14892,7 +14898,7 @@ new MutationObserver(() => { if (!rafId) rafId = requestAnimationFrame(() => { r
 setInterval(ensure, 1500);
 onAuthStateChanged(auth, u => {
   const uid = u ? u.uid : null;
-  if (uid !== lastUid) { Object.values(UNSUB).forEach(f => { try { f(); } catch (e) {} }); UNSUB = {}; R = {}; ED = {}; NP = {}; FG = {}; sig = ""; lastUid = uid; }
+  if (uid !== lastUid) { Object.values(UNSUB).forEach(f => { try { f(); } catch (e) {} }); UNSUB = {}; R = {}; ED = {}; NP = {}; FG = {}; NSR = {}; sig = ""; lastUid = uid; }
   if (u) ensure();
 });
 </script>
@@ -17083,7 +17089,7 @@ const warn=()=>alert("Sem permissão (regras do Firebase).");
 const K={aliado:["Aliado","#4cc98a"],amizade:["Amizade","#ff8fb8"],familia:["Família","#e8b86a"],amor:["Amor","#ff4d6d"],mentor:["Mentoria","#a78bfa"],rival:["Rivalidade","#ff9f43"],inimigo:["Inimigo","#e5383b"],desconfianca:["Desconfiança","#8d99ae"],divida:["Dívida","#c9a227"],misterio:["Misterioso","#2ec4b6"]};
 const sg=n=>(n>0?"+":"")+n,sc=s=>s==="Vivo"?"#4cc98a":s==="Morto"?"#c0505e":"#a78bfa";
 const KO=Object.entries(K).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");
-let N={},S={},CL=new Set(),M={},F={},RL={},U={},lastUid=null,ED=null,DT=null,sig="",raf=0;
+let PUB={},NS={},N={},S={},CL=new Set(),M={},F={},RL={},U={},lastUid=null,ED=null,DT=null,sig="",raf=0;
 const DUST=new Set();let SEEN=new Set();try{SEEN=new Set(JSON.parse(localStorage.getItem("npx-seen")||"[]"))}catch{}
 const seen=k=>SEEN.has(k),mark=k=>{SEEN.add(k);try{localStorage.setItem("npx-seen",JSON.stringify([...SEEN].slice(-400)))}catch{}};
 
@@ -17109,7 +17115,13 @@ function runDust(){$$("[data-dust]").forEach(el=>{const k=el.dataset.dust;if(DUS
 /* ── Dados ── */
 const pubOf=n=>{if(!n.vis)return null;const o={};["age","height","state","items","personality","traits","known","desc"].forEach(k=>{if(n[k])o[k]=n[k]});
   if(!n.hide){o.name=n.name;if(n.img)o.img=n.img}o.rel=Object.fromEntries(Object.entries(n.rel||{}).filter(([,r])=>r.vis).map(([k,r])=>[k,{to:r.to,kind:r.kind,lvl:r.lvl,note:r.note||""}]));o.ts=n.ts||0;if(n.season)o.season=n.season;return JSON.parse(JSON.stringify(o))};
-function put(nid,patch){const up={};for(const k in patch)up[`npcs/${nid}/${k}`]=patch[k];up[`npcPub/${nid}`]=pubOf({...(N[nid]||{}),...patch});return update(ref(db,"settings"),up).catch(warn)}
+/* Revelação: vis=true → todos (settings/npcPub); visTo={charId:true} → só esses (cópia em characters/{id}/npcSeen/{nid}) */
+function put(nid,patch){const n={...(N[nid]||{}),...patch},up={};for(const k in patch)up[`settings/npcs/${nid}/${k}`]=patch[k];up[`settings/npcPub/${nid}`]=pubOf(n);
+  const pv=n.vis?null:pubOf({...n,vis:true});ids().forEach(c=>{if(n.visTo?.[c]||N[nid]?.visTo?.[c])up[`characters/${c}/npcSeen/${nid}`]=n.visTo?.[c]?pv:null});
+  return update(ref(db),up).catch(warn)}
+const revTo=(n,c)=>!!(n.vis||n.visTo?.[c]);
+const knows=(nid,c)=>revTo(N[nid]||{},c)&&!F[c]?.["n_"+nid];
+const revLbl=n=>n.vis?"Todos":Object.keys(n.visTo||{}).filter(c=>n.visTo[c]&&ids().includes(c)).map(nm).join(", ");
 const nName=(n,id)=>n?.name||"???";
 const subj=(k,sn)=>k.startsWith("c_")?{name:nm(k.slice(2)),n:0}:{name:N[k.slice(2)]?.name||sn||"Figura sem nome",n:1};
 const base=c=>c.k==="c"?`characters/${c.i}`:`settings/npcs/${c.i}`;
@@ -17148,7 +17160,7 @@ function card(id,n,gone){const hid=isM()&&!n.vis;
   return `<div class="npx-card${gone?" gone":""}${hid?" hid":""}" data-a="open" data-n="${id}" style="--c:${sc(n.state)}">${av(n,gone)}<b>${gone?"Rosto esquecido":esc(nName(n))}</b><div>${n.state&&!gone?`<span class="npx-bd">${esc(n.state)}</span>`:""}${n.known&&!gone?`<span class="npx-bd" style="--c:#b8955a">${esc(n.known)}</span>`:""}${hid?'<span class="npx-bd" style="--c:#888">Oculto</span>':""}</div><small>${gone?"Você já não se lembra…":[n.age&&n.age+" anos",n.height].filter(Boolean).map(esc).join(" · ")}</small></div>`}
 function paintCat(sh){
   const d=$(".npx-cat",sh);if(!d)return;const q=$(".npx-q",d).value.toLowerCase(),f=$(".npx-st",d).value,m=me(),fg=F[m]||{};
-  const l=Object.entries(N).filter(([,n])=>(!q||(n.name||"").toLowerCase().includes(q)||(n.personality||"").toLowerCase().includes(q))&&(!f||(f==="o"?!["Vivo","Morto"].includes(n.state):n.state===f)));
+  const l=Object.entries(N).filter(([id])=>isM()||PUB[id]||NS[sh.id]?.[id]).filter(([,n])=>(!q||(n.name||"").toLowerCase().includes(q)||(n.personality||"").toLowerCase().includes(q))&&(!f||(f==="o"?!["Vivo","Morto"].includes(n.state):n.state===f)));
   $(".npx-groups",d).innerHTML=grp(l,(id,n)=>card(id,n,m&&fg["n_"+id]))||'<div class="npx-empty">Nenhum NPC liberado pelo Mestre ainda.</div>'}
 const seasons=()=>Object.entries(S).sort((a,b)=>(a[1].ord||0)-(b[1].ord||0)||(a[1].name||"").localeCompare(b[1].name||""));
 function grp(l,fn,all){const by={};l.forEach(e=>{const k=S[e[1].season]?e[1].season:"";(by[k]=by[k]||[]).push(e)});
@@ -17156,7 +17168,7 @@ function grp(l,fn,all){const by={};l.forEach(e=>{const k=S[e[1].season]?e[1].sea
 function paintMaster(){const b=$("#npx-master");if(!b)return;const ss=seasons();
   $(".npx-seasons",b).innerHTML=ss.map(([k,x])=>`<span class="npx-bd" style="--c:#b8955a">${esc(x.name)} <button data-a="sren" data-s="${k}" title="Renomear">✎</button><button data-a="sup" data-s="${k}" data-d="-1" title="Subir">↑</button><button data-a="sup" data-s="${k}" data-d="1" title="Descer">↓</button><button data-a="sdel" data-s="${k}" title="Excluir">✕</button></span>`).join(" ")||'<span class="npx-empty">Nenhuma temporada criada.</span>';
   const mv=id=>`<select data-a="mv" data-n="${id}" title="Mover para outra temporada"><option value="">Sem temporada</option>${ss.map(([k,x])=>`<option value="${k}"${N[id].season===k?" selected":""}>${esc(x.name)}</option>`).join("")}</select>`;
-  $(".npx-groups",b).innerHTML=grp(Object.entries(N).sort((a,c)=>(c[1].ts||0)-(a[1].ts||0)),(id,n)=>`<div class="npx-card${n.vis?"":" hid"}" style="--c:${sc(n.state)}">${av(n)}<b>${esc(n.name)}</b><div>${n.state?`<span class="npx-bd">${esc(n.state)}</span>`:""}<span class="npx-bd" style="--c:${n.vis?"#4cc98a":"#888"}">${n.vis?"Visível":"Oculto"}</span></div>${mv(id)}<div class="npx-bar" style="margin:4px 0 0"><button data-a="vis" data-n="${id}">${n.vis?"Ocultar":"Liberar"}</button><button data-a="edit" data-n="${id}">Editar</button><button data-a="ndel" data-n="${id}">Excluir</button></div></div>`,true)||'<div class="npx-empty">Nenhum NPC criado.</div>'}
+  $(".npx-groups",b).innerHTML=grp(Object.entries(N).sort((a,c)=>(c[1].ts||0)-(a[1].ts||0)),(id,n)=>`<div class="npx-card${n.vis?"":" hid"}" style="--c:${sc(n.state)}">${av(n)}<b>${esc(n.name)}</b><div>${n.state?`<span class="npx-bd">${esc(n.state)}</span>`:""}${(()=>{const r=revLbl(n);return `<span class="npx-bd" style="--c:${n.vis?"#4cc98a":r?"#e8b86a":"#888"}">${n.vis?"Visível a todos":r?"Revelado a alguns":"Oculto"}</span>`})()}</div>${(()=>{const cs=ids();if(!cs.length)return"";return `<div class="npx-who">${cs.map(c=>{const st=knows(id,c)?"k":revTo(n,c)?"f":"h";return `<button data-a="rto" data-n="${id}" data-c="${c}" class="npx-wc ${st}" title="${st==="k"?"Conhece (clique p/ ocultar)":st==="f"?"Revelado, mas esqueceu":"Não conhece (clique p/ revelar)"}">${esc(nm(c))}</button>`}).join("")}</div>`})()}${mv(id)}<div class="npx-bar" style="margin:4px 0 0"><button data-a="vis" data-n="${id}">${n.vis?"Ocultar de todos":"Liberar a todos"}</button><button data-a="edit" data-n="${id}">Editar</button><button data-a="ndel" data-n="${id}">Excluir</button></div></div>`,true)||'<div class="npx-empty">Nenhum NPC criado.</div>'}
 
 const relRow=(r,who)=>{const k=K[r.kind]||K.aliado;return `<div class="npx-rel" style="--c:${k[1]}"><div><b>${esc(who)}</b> — ${k[0]} (${sg(r.lvl|0)})${r.note?`<p>${esc(r.note)}</p>`:""}</div>`};
 const tl=to=>to.startsWith("c_")?nm(to.slice(2)):N[to.slice(2)]?.name||"???";
@@ -17178,7 +17190,7 @@ function edit(id){
 <div data-p="f"><div class="npx-f"><label class="w">Foto<div class="npx-phb"><div class="npx-av" id="npx-pv">📷</div><input type="file" accept="image/*" data-f="file"><button type="button" data-a="phrm">Remover foto</button></div></label><label class="w">Nome<input data-f="name" maxlength="60"></label><label>Idade<input data-f="age" maxlength="20"></label><label>Altura<input data-f="height" maxlength="20" placeholder="1,75 m"></label>
 ${lis({l:"Estado",k:"state"},["Vivo","Morto"])}${lis({l:"Conhecimento",k:"known"},["Conhecido","Desconhecido"])}<label>Temporada<select data-f="season"><option value="">Sem temporada</option>${seasons().map(([k,x])=>`<option value="${k}">${esc(x.name)}</option>`).join("")}</select></label>
 <label class="w">Personalidade<textarea data-f="personality" rows="2"></textarea></label><label class="w">Características<textarea data-f="traits" rows="2"></textarea></label><label class="w">Itens<textarea data-f="items" rows="2"></textarea></label><label class="w">Descrição<textarea data-f="desc" rows="3"></textarea></label>
-<label class="ck"><input type="checkbox" data-f="vis"> Mostrar aos jogadores</label><label class="ck"><input type="checkbox" data-f="hide"> Ocultar nome (jogadores veem ???)</label></div><button class="pri" data-a="nsave">Salvar NPC</button></div>
+<label class="ck"><input type="checkbox" data-f="vis"> Revelar para todos os jogadores</label><div class="w npx-tosel"><i>…ou revelar só para:</i>${ids().map(c=>`<label class="ck"><input type="checkbox" data-to="${c}"${n.visTo?.[c]?" checked":""}> ${esc(nm(c))}</label>`).join("")}</div><label class="ck"><input type="checkbox" data-f="hide"> Ocultar nome (jogadores veem ???)</label></div><button class="pri" data-a="nsave">Salvar NPC</button></div>
 <div data-p="r" hidden><div class="npx-f"><label>Com<select data-f="rt"></select></label><label>Tipo<select data-f="rk">${KO}</select></label><label>Intensidade <b data-lv>0</b><input type="range" data-f="rl" min="-5" max="5" value="0"></label><label class="w">Nota<input data-f="rn" maxlength="200"></label><label class="ck"><input type="checkbox" data-f="rv"> Jogadores veem esta relação</label></div><button class="pri" data-a="radd">+ Adicionar relação</button><div class="npx-rl"></div></div>
 <div data-p="m" hidden>${memHTML({k:"n",i:nid})}</div><datalist id="npx-dl"><option>Desaparecido</option><option>Misterioso</option><option>Possuído</option><option>Rumor</option><option>Lenda</option></datalist>`);
   const md=$("#npx-md"),set_=(k,v)=>{const e=$(`[data-f="${k}"]`,md);if(e)e.type==="checkbox"?e.checked=!!v:e.value=v??""};
@@ -17193,7 +17205,7 @@ function paintEd(){if(!ED)return;const md=$("#npx-md"),n=N[ED.id]||{};
   const mb=$(".npx-mem-box",md);if(mb)paintMem(mb)}
 function saveNpc(){const md=$("#npx-md"),v=k=>$(`[data-f="${k}"]`,md).value.trim(),sel=k=>v(k)==="__c"?v(k+"C")||"Indefinido":v(k);
   if(!v("name"))return alert("Dê um nome ao NPC.");
-  put(ED.id,{name:v("name"),age:v("age"),height:v("height"),personality:v("personality"),traits:v("traits"),items:v("items"),desc:v("desc"),state:sel("state"),known:sel("known"),season:v("season")||null,vis:$('[data-f="vis"]',md).checked,hide:$('[data-f="hide"]',md).checked,ts:N[ED.id]?.ts||Date.now(),...(ED.img!==undefined?{img:ED.img||null}:{})}).then(()=>{const b=$('[data-a="nsave"]',md);b.textContent="✓ Salvo";setTimeout(()=>b.textContent="Salvar NPC",1200)})}
+  put(ED.id,{name:v("name"),age:v("age"),height:v("height"),personality:v("personality"),traits:v("traits"),items:v("items"),desc:v("desc"),state:sel("state"),known:sel("known"),season:v("season")||null,vis:$('[data-f="vis"]',md).checked,visTo:(()=>{const o={};$$("[data-to]",md).forEach(x=>{if(x.checked)o[x.dataset.to]=true});return Object.keys(o).length?o:null})(),hide:$('[data-f="hide"]',md).checked,ts:N[ED.id]?.ts||Date.now(),...(ED.img!==undefined?{img:ED.img||null}:{})}).then(()=>{const b=$('[data-a="nsave"]',md);b.textContent="✓ Salvo";setTimeout(()=>b.textContent="Salvar NPC",1200)})}
 
 const SEED=[["moises","Moisés Oswald","23","Vivo","","Arma, Algemas, Ataduras","O primeiro policial que se disponibilizou a ir recrutar os indivíduos que constam nos arquivos, ele entrou na Polícia Militar de MG recentemente, mas já é Primeiro Tenente. Ele tem interesse em casos paranormais e gostaria de ajudar a achar mais pistas. Ele tem 23 anos e é formado em Medicina. Com certeza um jovem disciplinado e adorável.",1,""],["haniel","Haniel Von Leone","25","Morto (?)","","Arma, Algemas, Ataduras, Punhal, Colete","Um homem de uma “boa máfia”, que busca casos paranormais e ajuda a polícia em casos mais complicados. Tem 25 anos e é descendente de italiano. Não se sabe muito sobre ele, já que ele é um mafioso.",1,""],["oliver","Oliver Martinez (Oslo)","24","Morto","","Faca, Anel com uma lâmina, Ataduras, .38","Um agente especial que usa sua habilidade de se misturar na multidão para obter informações mais importantes. Conhecido como Oslo, é um detetive que é prezado na Polícia Militar e que sabe um pouco de ocultismo e já estudou sobre isso. Esteve em algumas missões de reconhecimento entre bandos de ocultistas. Hoje ele está na DACA para ajudar a acabar com essa ameaça. Tem medo de se relacionar com alguém pois não sabe do seu amanhã.",1,"Alto"],["aguiar","Capitão Paulo Aguiar (CPT Aguiar)","27","Morto","","Faca, Ataduras, Pistola","Paulo Aguiar ou Aguiar como o chamam é um Capitão da Polícia Militar de Minas Gerais que está encarregado com a DACA e com os outros casos. Possui incríveis habilidades criminais.",1,""],["daniel","Daniel Von Leone","20","Vivo","","Faca, Manoplas, Caneleiras","Um menino de 20, chamado de “Figlio D'Oro” ou até mesmo “Morte Rossa” (morte vermelha). Parece ser inofensivo, mas quando se trata de fazer o seu trabalho, ele faz bem. Possui conhecimento paranormal e de combate já que foi ensinado desde muito pequeno. Também pequeno, foi exposto ao paranormal, o que mudou sua vida, fazendo-o assumir um despertar. “Carmesim” é seu codinome, ele assume uma nova personalidade psicopata, mas para isso ele deve colocar uma máscara da ANBU que faz seu corpo absorvê-la.",1,""],["renata","Renata Fernanda Von Leone (R.F.)","25","Vivo","Ocupação: Comandante de Seção da Orthox","","Uma mulher reservada e com punho firme, possui algumas tatuagens no corpo que são sinais de ocultismo. É irmã de Daniel e do falecido Haniel Von Leon, parece egocêntrica, mas é um doce de pessoa.",2,""],["marceline","Marceline Oswald","22","Vivo","Ocupação: Médica Cirurgiã","","Trabalha no hospital próximo do departamento de polícia e conhece tudo sobre muitas coisas, no entanto é difícil receber sua ajuda devido a seu pouco tempo de disponibilidade. É irmã de Moisés.",2,""],["dony","Dony Emanuel","19","Vivo","Ocupação: Espião da Polícia","","Uma característica má e sem coração, não mede esforços para ir atrás do que quer, possui pensamentos loucos e lunáticos, às vezes, mas esses pensamentos normalmente estão certos. É o espião mais novo da polícia.",2,""],["manuella","Manuella Huntmann","18","Vivo","Ocupação: Especialista e Engenheira","","Uma menina mais quieta e calma, com um certo tom de gótismo, a vida dela era muito tranquila, mas decidiu entrar na Orthox para viver algo a mais. Ela está há 4 anos na organização.",2,""],["mochi","Mochi (Clocky)","23","Vivo","Ocupação: Ocultista e Combatente","","Uma lutadora das ruas que foi ajudada e melhorou suas táticas para se tornar seu “eu” mais forte. Sempre busca uma boa luta.",2,""],["johnny","Johnny Videl","26","Vivo","Ocupação: Híbrido e Militar","","Ele era das forças especiais, não se sabe muito sobre ele, mas ele talvez guarde um segredo amedrontador.",2,""],["zariel","Zariel","30","Morto","Ocupação: Comandante da Orthox e Especialista","","Filho do Leonard e irmão de Daniel, Tarmiel, Renata e Haniel.",2,""],["tarmiel","Tarmiel","25","Vivo","Ocupação: Ocultista e Capitão da Orthox","","Filho do Leonard e irmão de Daniel, Zariel, Renata e Haniel.",2,""],["jack","Jack Jasper (J.J.)","22","Morto","Ocupação: Combatente e Híbrido","","Ajuda a Orthox Leonitius em seus casos paranormais, pode futuramente se juntar a equipe de resolução. Melhor Amigo de K. K.",2,""],["kai","Kai Kennedy (K.K.)","22","Morto","Ocupação: Especialista e Ocultista","","Ajuda a Orthox Leonitius em seus casos paranormais, pode futuramente se juntar a equipe de resolução. Melhor Amigo de J. J.",2,""],["casper","Cásper Silva","","Vivo","Classe: Ocultista","","",3,""],["alerrandro","Alerrandro Guaxinim","","Vivo","Classe: Combatente","","",3,""],["aurora","Aurora Valença","","Vivo","Classe: Ocultista","","",3,""],["lara","Lara Marianna (Crozel)","","Vivo","Classe: Especialista","","",3,""],["allycia","Allycia Rocha (Ayla Calysto)","","Morto","Classe: Ocultista","","",3,""],["isa","Isa Schrodinger","","Vivo","Classe: Ocultista","","",3,""],["arthur","Arthur Mizuno","","Vivo","Classe: Especialista e Combatente","","",3,""],["anthony","Anthony Balthazar","","Vivo","Classe: Combatente","","",3,""],["pietro","Pietro Fischerbark","","Vivo","Classe: Especialista","","",3,""],["paola","Paola Dionniso","","Vivo","Classe: Especialista","","",3,""],["hive","Hive Jasper (H. J.)","","Vivo","Classe: Híbrido e Ocultista","","Irmã mais velha do J.J.",3,""],["darryl","Darryl Moldenhauer","","Hospitalizado","Irmão de VJ","","",3,""],["jason","Jason Otis","","Vivo","Classe: Lutador da Academia","","",3,""],["maya","Maya Kennedy (M.K.)","","Vivo","Classe: Ocultista","","Irmã mais nova do K.K.",3,""],["leon","Leon Wormwood","","Vivo","Classe: Especialista","","",3,""],["leonard","Leonard Giorgio Von Leone","","Vivo","Classe: Combatente","","",4,""],["matteo","Matteo Von Leone (Von)","","Vivo","Classe: Ocultista","","",4,""],["lucas","Lucas Esteves","","Vivo","Classe: Engenheiro","","",4,""],["luis","Luís Altino da Costa","","Vivo","Classe: Músico e DJ","","",4,""],["pedro","Pedro Altino da Costa","","Vivo","Classe: Estudante de Biologia e Biomedicina","","",4,""],["romeo","Romeo Ulisses","","Vivo","Classe: Militar","","",4,""],["maribel","Maribel Torres","","Vivo","Classe: Artesã, Teatróloga e Pintora","","",4,""],["valeria","Valeria Albuquerque","","Vivo","Classe: Militar","","",4,""],["mariavitoria","Maria Vitoria Suede","","Vivo","Classe: Modelo e Chef de Cozinha","","",4,""],["felipe","Dir. Felipe Olegário","","Morto","Classe: Diretor da Polícia","","",4,""],["laura","Laura Olegário","","Vivo","Classe: Filha do Diretor","","",4,""],["neonor","Neonor Calysto","","Vivo","Classe: Ascendido","","",4,""]];
 function importDoc(){
@@ -17211,7 +17223,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b
   if(a==="open"){if(isM()&&b.closest("#npx-master"))return;return detail(b.dataset.n)}
   if(a==="edit")return edit(b.dataset.n);if(a==="new")return edit();
   if(a==="vis")return put(b.dataset.n,{vis:!N[b.dataset.n].vis});
-  if(a==="ndel"&&confirm("Excluir este NPC e tudo ligado a ele?")){const up={};up["npcs/"+b.dataset.n]=null;up["npcPub/"+b.dataset.n]=null;update(ref(db,"settings"),up).catch(warn)}
+  if(a==="rto"){const n=N[b.dataset.n],c=b.dataset.c;if(!n)return;
+    if(n.vis){if(!confirm(`Este NPC está visível a todos. Mudar para revelado só a quem já vê, exceto ${nm(c)}?`))return;const vt={};ids().forEach(x=>{if(x!==c)vt[x]=true});return put(b.dataset.n,{vis:false,visTo:vt})}
+    const vt={...(n.visTo||{})};if(vt[c])delete vt[c];else vt[c]=true;return put(b.dataset.n,{visTo:Object.keys(vt).length?vt:null})}
+  if(a==="ndel"&&confirm("Excluir este NPC e tudo ligado a ele?")){const up={};up["npcs/"+b.dataset.n]=null;up["npcPub/"+b.dataset.n]=null;const dn=N[b.dataset.n];update(ref(db,"settings"),up).then(()=>{const u2={};ids().forEach(c=>{if(dn?.visTo?.[c])u2[`characters/${c}/npcSeen/${b.dataset.n}`]=null});if(Object.keys(u2).length)update(ref(db),u2)}).catch(warn)}
   if(a==="et"){$$("[data-p]",$("#npx-md")).forEach(p=>p.hidden=p.dataset.p!==b.dataset.t);$$("[data-a=et]").forEach(x=>x.classList.toggle("on",x===b));if(b.dataset.t!=="f"&&!N[ED.id]){alert("Salve a ficha do NPC primeiro.");$$("[data-p]",$("#npx-md")).forEach(p=>p.hidden=p.dataset.p!=="f")}}
   if(a==="nsave")saveNpc();
   if(a==="imp")importDoc();
@@ -17258,11 +17273,11 @@ function injectMaster(){const m=$("#master");if(!isM()||!m||!m.querySelector(".m
 /* ── Aba do Mestre: níveis de relação NPC → jogadores (settings/npcs/{nid}/rel/p_{charId}) ── */
 function injectPRel(){const m=$("#master");if(!isM()||!m||!m.querySelector(".master-section")||$("#npx-prel"))return;
   const b=document.createElement("div");b.id="npx-prel";b.className="dcmesa npx";
-  b.innerHTML=`<h3>Relações dos NPCs com os Jogadores</h3><p class="sub">Dê pontos/níveis de relação (−5 a +5) de cada NPC para cada personagem. 👁 = o jogador vê este nível na aba “Relações” da ficha.</p><div class="npx-bar"><input class="npx-prq" placeholder="Buscar NPC…"><select class="npx-prk" title="Tipo usado em relações novas">${KO}</select></div><div class="npx-prw"></div>`;
+  b.innerHTML=`<h3>Relações dos NPCs com os Jogadores</h3><p class="sub">Dê pontos/níveis de relação (−5 a +5) de cada NPC para cada personagem. 👁 = o jogador vê este nível na aba “Relações” da ficha.</p><p class="sub"><span class="npx-lg k">Conhece</span> <span class="npx-lg f">Revelado, mas esqueceu</span> <span class="npx-lg h">Não conhece / oculto</span> · 🔒/🔓 revela ou oculta o NPC só para aquele personagem.</p><div class="npx-bar"><input class="npx-prq" placeholder="Buscar NPC…"><select class="npx-prk" title="Tipo usado em relações novas">${KO}</select></div><div class="npx-prw"></div>`;
   const an=$("#npx-master");an?an.after(b):m.appendChild(b);paintPRel()}
 function paintPRel(){const b=$("#npx-prel");if(!b)return;const q=($(".npx-prq",b).value||"").toLowerCase(),cs=ids();
   const l=Object.entries(N).filter(([,n])=>!q||(n.name||"").toLowerCase().includes(q)).sort((a,c)=>(a[1].name||"").localeCompare(c[1].name||""));
-  $(".npx-prw",b).innerHTML=!l.length||!cs.length?'<div class="npx-empty">Sem NPCs ou personagens.</div>':`<table class="npx-pr"><tr><th>NPC</th>${cs.map(c=>`<th>${esc(nm(c))}</th>`).join("")}</tr>${l.map(([nid,n])=>`<tr><td>${esc(n.name||"?")}${n.vis?"":' <span class="npx-bd" style="--c:#888">Oculto</span>'}</td>${cs.map(c=>{const r=n.rel?.["p_"+c],k=K[r?.kind];return `<td><span class="npx-pc" title="${r?esc(K[r.kind]?.[0]||""):"Sem relação"}"><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="-1">−</button><span style="color:${k?k[1]:"inherit"}">${r?sg(r.lvl|0):"·"}</span><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="1">+</button>${r?`<button data-a="prv" data-n="${nid}" data-c="${c}" class="${r.vis?"":"off"}" title="${r.vis?"Visível ao jogador":"Só o Mestre vê"}">👁</button><button data-a="prx" data-n="${nid}" data-c="${c}" title="Remover">✕</button>`:""}</span></td>`}).join("")}</tr>`).join("")}</table>`}
+  $(".npx-prw",b).innerHTML=!l.length||!cs.length?'<div class="npx-empty">Sem NPCs ou personagens.</div>':`<table class="npx-pr"><tr><th>NPC</th>${cs.map(c=>`<th>${esc(nm(c))}</th>`).join("")}</tr>${l.map(([nid,n])=>`<tr><td>${esc(n.name||"?")}${n.vis?"":' <span class="npx-bd" style="--c:#888">Oculto</span>'}</td>${cs.map(c=>{const r=n.rel?.["p_"+c],k=K[r?.kind];const st=knows(nid,c)?"k":revTo(n,c)?"f":"h";return `<td class="npx-c${st}"><button data-a="rto" data-n="${nid}" data-c="${c}" class="npx-eye" title="${st==="k"?"Conhece este NPC (clique p/ ocultar)":st==="f"?"Revelado, mas esqueceu":"Não conhece (clique p/ revelar)"}">${st==="h"?"🔒":"🔓"}</button><span class="npx-pc" title="${r?esc(K[r.kind]?.[0]||""):"Sem relação"}"><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="-1">−</button><span style="color:${k?k[1]:"inherit"}">${r?sg(r.lvl|0):"·"}</span><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="1">+</button>${r?`<button data-a="prv" data-n="${nid}" data-c="${c}" class="${r.vis?"":"off"}" title="${r.vis?"Visível ao jogador":"Só o Mestre vê"}">👁</button><button data-a="prx" data-n="${nid}" data-c="${c}" title="Remover">✕</button>`:""}</span></td>`}).join("")}</tr>`).join("")}</table>`}
 function setPRel(nid,c,fn){const rel={...(N[nid]?.rel||{})},k="p_"+c,cur=rel[k];const v=fn(cur);if(v)rel[k]=v;else delete rel[k];put(nid,{rel:Object.keys(rel).length?rel:null})}
 document.addEventListener("click",e=>{const b=e.target.closest("#npx-prel [data-a]");if(!b||!isM())return;const{n,c,a}={n:b.dataset.n,c:b.dataset.c,a:b.dataset.a};
   if(a==="prd")setPRel(n,c,r=>({to:"c_"+c,kind:r?.kind||$(".npx-prk").value,lvl:Math.max(-5,Math.min(5,(r?.lvl|0)+ +b.dataset.d)),note:r?.note||"",vis:r?r.vis:true}));
@@ -17276,13 +17291,14 @@ function sub(path,fn){if(U[path])return;U[path]=onValue(ref(db,path),s=>{fn(s.va
 function ensure(){
   if(!$("#npx-ov")){const o=document.createElement("div");o.id="npx-ov";o.className="npx-ov";o.innerHTML='<div class="npx-md" id="npx-md"></div>';o.addEventListener("click",e=>{if(e.target===o)close()});document.body.appendChild(o)}
   if(!auth.currentUser)return;
-  sub(isM()?"settings/npcs":"settings/npcPub",v=>N=v);sub("settings/npcSeasons",v=>S=v);
+  const mergeN=()=>{if(isM())return;N={...PUB};Object.values(NS).forEach(o=>Object.assign(N,o||{}))};
+  if(isM())sub("settings/npcs",v=>N=v);else sub("settings/npcPub",v=>{PUB=v;mergeN()});sub("settings/npcSeasons",v=>S=v);
   const acc=own();sheets().forEach(s=>{if(!acc.includes(s.id))return;
-    sub(`characters/${s.id}/memories`,v=>M[s.id]=v);sub(`characters/${s.id}/forgot`,v=>F[s.id]=v);sub(`characters/${s.id}/relations`,v=>RL[s.id]=v);inject(s)});
+    sub(`characters/${s.id}/memories`,v=>M[s.id]=v);sub(`characters/${s.id}/forgot`,v=>F[s.id]=v);sub(`characters/${s.id}/relations`,v=>RL[s.id]=v);if(!isM())sub(`characters/${s.id}/npcSeen`,v=>{NS[s.id]=v;mergeN()});inject(s)});
   injectMaster();injectPRel();const g=ids().map(i=>i+nm(i)).join("|");if(g!==sig){sig=g;paintAll()}runDust()}
 new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ensure()})}).observe(document.body,{childList:true,subtree:true});
 setInterval(ensure,1500);
-onAuthStateChanged(auth,u=>{const uid=u?u.uid:null;if(uid!==lastUid){Object.values(U).forEach(f=>{try{f()}catch{}});U={};N={};S={};M={};F={};RL={};sig="";lastUid=uid}if(u)ensure()});
+onAuthStateChanged(auth,u=>{const uid=u?u.uid:null;if(uid!==lastUid){Object.values(U).forEach(f=>{try{f()}catch{}});U={};N={};PUB={};NS={};S={};M={};F={};RL={};sig="";lastUid=uid}if(u)ensure()});
 </script>
 </body>
 </html>
