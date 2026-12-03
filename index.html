@@ -3300,6 +3300,19 @@ html body input:focus,html body textarea:focus,html body select:focus{outline:no
 .rl-qb button,.npx-pr button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.15));background:rgba(0,0,0,.45);color:var(--bone,#f0ece4);cursor:pointer;font-size:1rem;line-height:1;padding:0}
 .npx-prw{overflow-x:auto;max-width:100%}.npx-pr{border-collapse:collapse;font-size:.82rem;min-width:100%}.npx-pr th,.npx-pr td{padding:6px 8px;border-bottom:1px solid var(--line,rgba(255,255,255,.08));text-align:center;white-space:nowrap}.npx-pr th:first-child,.npx-pr td:first-child{text-align:left;position:sticky;left:0;background:rgba(10,8,8,.92)}
 .npx-ck td.npx-ck,.npx-pr td.npx-ck{background:rgba(76,201,138,.16)}.npx-pr td.npx-cf{background:rgba(232,184,106,.14)}.npx-pr td.npx-ch{opacity:.55}.npx-pr button.npx-eye{border:0;background:none;width:auto;margin-right:2px}
+.npx-glow{position:relative;animation:npxRe 2.4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes npxRe{0%{opacity:0;filter:blur(14px) brightness(3) saturate(0);transform:scale(.97)}35%{opacity:.8;filter:blur(7px) brightness(2.2) saturate(.4)}70%{filter:blur(1.5px) brightness(1.3)}100%{opacity:1;filter:none;transform:none}}
+.npx-glowfx{position:absolute;inset:0;pointer-events:none;border-radius:inherit;overflow:hidden;z-index:2}
+.npx-glowfx::before{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 50% 50%,rgba(255,250,225,.95),rgba(255,236,170,.45) 25%,transparent 55%);animation:npxLight 2.4s ease-out both;mix-blend-mode:screen}
+.npx-glowfx::after{content:"";position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,248,220,.75),transparent);filter:blur(6px);animation:npxSweep 1.8s .2s ease-in-out both}
+.npx-glowfx i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff6d6;box-shadow:0 0 8px 2px rgba(255,230,150,.9);opacity:0;animation:npxMote 1.8s ease-out both}
+@keyframes npxLight{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
+@keyframes npxSweep{0%{left:-50%}100%{left:110%}}
+@keyframes npxMote{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-60px)}}
+.npx-fz{color:transparent;text-shadow:0 0 7px rgba(200,190,170,.75);user-select:none;letter-spacing:-.05em}
+.npx-mimg{display:block;max-width:100%;max-height:260px;border-radius:10px;margin:8px 0;transition:filter .6s}
+.npx-mn{font-size:.82rem;padding:6px 10px;margin:4px 0;border-left:2px solid var(--c);background:rgba(0,0,0,.2);border-radius:0 8px 8px 0}.npx-mn.lost{font-style:italic;opacity:.6}.npx-mn button{float:right;padding:0 6px;font-size:.7rem}
+.npx-vv{font-size:.7rem;opacity:.7;margin:6px 0 4px;letter-spacing:.05em}
 .npx-lg{display:inline-block;padding:2px 8px;border-radius:8px;font-size:.72rem;font-style:normal}.npx-lg.k{background:rgba(76,201,138,.25)}.npx-lg.f{background:rgba(232,184,106,.25)}.npx-lg.h{background:rgba(255,255,255,.08)}
 .npx-who{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.npx-wc{font-size:.68rem;padding:2px 7px;border-radius:8px;border:1px solid transparent;cursor:pointer;color:var(--bone,#f0ece4)}.npx-wc.k{background:rgba(76,201,138,.3);border-color:#4cc98a}.npx-wc.f{background:rgba(232,184,106,.25);border-color:#e8b86a}.npx-wc.h{background:rgba(255,255,255,.06);opacity:.6;text-decoration:line-through}
 .npx-tosel{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.npx-tosel i{width:100%;font-size:.75rem;opacity:.8}
@@ -17110,7 +17123,14 @@ function dust(el,done){
     if(t<END)requestAnimationFrame(f);else{cv.remove();el.style.opacity=0;done()}
   })(T0);
 }
-function runDust(){$$("[data-dust]").forEach(el=>{const k=el.dataset.dust;if(DUST.has(k)||!el.getClientRects().length)return;DUST.add(k);dust(el,()=>{mark(k);DUST.delete(k);if(!DUST.size)paintAll()})})}
+/* ── Reaparecimento: o que já foi visto esquecido e voltou surge da luz, desembaçando ── */
+const wasGone=pre=>[...SEEN].some(x=>x.startsWith(pre));
+function runGlow(){$$("[data-glow]").forEach(el=>{if(!el.getClientRects().length)return;const pre=el.dataset.glow;el.removeAttribute("data-glow");
+  SEEN=new Set([...SEEN].filter(x=>!x.startsWith(pre)));try{localStorage.setItem("npx-seen",JSON.stringify([...SEEN]))}catch{}
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;el.classList.remove("npx-glow");void el.offsetWidth;el.classList.add("npx-glow");
+  const fx=document.createElement("span");fx.className="npx-glowfx";for(let i=0;i<14;i++){const p=document.createElement("i");p.style.cssText=`left:${Math.random()*100}%;top:${40+Math.random()*60}%;animation-delay:${Math.random()*.9}s;--dx:${(Math.random()-.5)*40}px`;fx.appendChild(p)}
+  el.appendChild(fx);setTimeout(()=>{fx.remove();el.classList.remove("npx-glow")},2800)})}
+function runDust(){runGlow();$$("[data-dust]").forEach(el=>{const k=el.dataset.dust;if(DUST.has(k)||!el.getClientRects().length)return;DUST.add(k);dust(el,()=>{mark(k);DUST.delete(k);if(!DUST.size)paintAll()})})}
 
 /* ── Dados ── */
 const pubOf=n=>{if(!n.vis)return null;const o={};["age","height","state","items","personality","traits","known","desc"].forEach(k=>{if(n[k])o[k]=n[k]});
@@ -17136,7 +17156,9 @@ function memHTML(c){return `<div class="npx-mem-box" data-k="${c.k}" data-i="${c
 <label>Sobre quem<select data-f="s"></select></label><label>Natureza<select data-f="k"><option value="boa">☀ Boa</option><option value="ruim">☾ Ruim</option><option value="mista">◐ Agridoce (boa e ruim)</option></select></label>
 <label class="w">Título<input data-f="t" maxlength="60" placeholder="Ex.: A noite no farol"></label>
 <label class="w">O que se lembra<textarea data-f="x" rows="3" maxlength="600"></textarea></label>
-<label>Vividez <input type="range" data-f="v" min="1" max="5" value="3"></label></div>
+<label>Vividez <b data-vl>3 · Clara</b><input type="range" data-f="v" min="1" max="5" value="3"></label>
+<label class="w">Notas (opcional)<textarea data-f="n" rows="2" maxlength="400" placeholder="Detalhes, cheiros, sons, o que ficou…"></textarea></label>
+<label class="w">Imagem (opcional)<div class="npx-phb"><div class="npx-av npx-mpv">🖼</div><input type="file" accept="image/*" data-f="mi"><button type="button" data-a="mirm">Remover</button></div></label></div>
 <button class="pri" data-a="madd">✦ Guardar memória</button><div class="npx-strip"></div><div class="npx-ml"></div></div>`}
 function paintMem(box){
   const c={k:box.dataset.k,i:box.dataset.i},{m,f}=data(c),b=base(c),sel=$('[data-f="s"]',box);
@@ -17144,16 +17166,26 @@ function paintMem(box){
   if(sel.dataset.sig!==o){const v=sel.value;sel.innerHTML=o;sel.dataset.sig=o;if(v)sel.value=v}
   const ent=Object.entries(m).sort((a,b)=>b[1].ts-a[1].ts),ks=[...new Set(ent.map(([,x])=>x.s))],canR=g=>isM()||g.by!=="gm";
   $(".npx-strip",box).innerHTML=ks.map(k=>{const g=f[k],sn=ent.find(([,x])=>x.s===k)[1].sn,s=subj(k,sn),dk=`${b}|f|${k}|${g?.ts}`,dd=g&&!seen(dk),gone=g&&!dd;
-    return `<div class="npx-chip${gone?" gone":""}"${dd?` data-dust="${dk}"`:""}><i>${gone?"?":ini(s.name)}</i><span>${gone?"???":esc(s.name)}</span>${g?(canR(g)?`<button data-a="frg" data-b="${b}" data-s="${k}">Relembrar</button>`:""):`<button data-a="fgt" data-b="${b}" data-s="${k}" data-n="${esc(s.name)}">Esquecer</button>`}</div>`}).join("");
+    const gp=`${b}|f|${k}|`,rg=!g&&wasGone(gp);
+    return `<div class="npx-chip${gone?" gone":""}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${gp}"`:""}><i>${gone?"?":ini(s.name)}</i><span>${gone?"???":esc(s.name)}</span>${g?(canR(g)?`<button data-a="frg" data-b="${b}" data-s="${k}">Relembrar</button>`:""):`<button data-a="fgt" data-b="${b}" data-s="${k}" data-n="${esc(s.name)}">Esquecer</button>`}</div>`}).join("");
   $(".npx-ml",box).innerHTML=ent.map(([id,x])=>{const eg=x.g||f[x.s],dk=eg&&`${b}|m|${id}|${eg.ts}`,dd=eg&&!seen(dk),gone=eg&&!dd,s=subj(x.s,x.sn),K3={boa:"☀ Boa",ruim:"☾ Ruim",mista:"◐ Agridoce"}[x.k]||"";
     const acts=(!eg?`<button data-a="mfg" data-b="${b}" data-m="${id}">Esquecer</button>`:x.g&&canR(x.g)?`<button data-a="mrs" data-b="${b}" data-m="${id}">Relembrar</button>`:"")+(isM()?`<button data-a="mdel" data-b="${b}" data-m="${id}">Excluir</button>`:"");
-    return `<div class="npx-mem ${x.k}${gone?" gone":""}" style="--v:${x.v||3}"${dd?` data-dust="${dk}"`:""}><h4>${gone?"Uma memória se desfez…":esc(x.t||"Sem título")}</h4><div class="meta">${K3} · sobre ${gone?"???":esc(s.name)} · ${new Date(x.ts).toLocaleDateString("pt-BR")}</div><p>${gone?"▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒":esc(x.x||"")}</p>${acts}</div>`}).join("")||'<div class="npx-empty">Nenhuma memória guardada ainda.</div>';
+    const mp=`${b}|m|${id}|`,rg=!eg&&wasGone(mp);
+    return `<div class="npx-mem ${x.k}${gone?" gone":""}" style="--v:${x.v||3}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${mp}"`:""}><h4>${gone?"Uma memória se desfez…":esc(x.t||"Sem título")}</h4><div class="meta">${K3} · sobre ${gone?"???":esc(s.name)} · ${new Date(x.ts).toLocaleDateString("pt-BR")}</div><p>${gone?"▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒":fade(x.x,x.v||3,id)}</p>${gone?"":(()=>{const vv=x.v||3,bl=isM()?0:VB[vv],ns=Object.entries(x.ns||{}).sort((a,c)=>a[1].ts-c[1].ts);
+      return (x.img?`<img class="npx-mimg" src="${x.img}" style="filter:blur(${bl}px)${bl?" grayscale(.6)":""}" alt="">`:"")
+      +(ns.length?(vv<=1&&!isM()?`<div class="npx-mn lost">As notas se apagaram…</div>`:ns.map(([nk,n])=>`<div class="npx-mn">✎ ${fade(n.t,vv,id+nk)}${isM()||!x.g?`<button data-a="mndel" data-b="${b}" data-m="${id}" data-nk="${nk}" title="Apagar nota">✕</button>`:""}</div>`).join("")):"")
+      +`<div class="npx-vv">Vividez ${vv} · ${VL[vv]}${isM()?' <i>(Mestre vê tudo)</i>':""}</div>`
+      +`<button data-a="mnadd" data-b="${b}" data-m="${id}">+ Nota</button><button data-a="mimg" data-b="${b}" data-m="${id}">${x.img?"Trocar imagem":"+ Imagem"}</button>${x.img?`<button data-a="mimrm" data-b="${b}" data-m="${id}">Tirar imagem</button>`:""}${isM()?`<select data-a="mvv" data-b="${b}" data-m="${id}" title="Mudar vividez">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===vv?" selected":""}>Vividez ${n}</option>`).join("")}</select>`:""}`})()}${acts}</div>`}).join("")||'<div class="npx-empty">Nenhuma memória guardada ainda.</div>';
 }
+/* ── Vividez: quanto menor, mais a memória se apaga (palavras somem, imagem embaça, notas desaparecem). O Mestre vê tudo. ── */
+const VL=["","Quase perdida","Turva","Clara","Nítida","Vívida"],VH=[0,.75,.5,.28,.1,0],VB=[0,14,8,4,1.2,0];
+const hsh=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296};
+const fade=(t,v,seed)=>{t=String(t||"");const f=isM()?0:VH[v]||0;if(!f)return esc(t);let i=0;return t.split(/(\s+)/).map(w=>/\S/.test(w)&&hsh(seed+"|"+(i++))<f?`<span class="npx-fz">${"▒".repeat(Math.min(w.length,8))}</span>`:esc(w)).join("")};
 function addMem(box){
   const c={k:box.dataset.k,i:box.dataset.i},v=n=>$(`[data-f="${n}"]`,box).value.trim(),s=v("s");
   if(c.k==="n"&&!N[c.i])return alert("Salve o NPC primeiro.");
   if(!s||(!v("t")&&!v("x")))return alert("Escolha sobre quem é e escreva um título ou texto.");
-  set(ref(db,`${base(c)}/memories/m${Date.now().toString(36)}`),{s,sn:subj(s).name,k:v("k"),t:v("t"),x:v("x"),v:+v("v")||3,ts:Date.now(),g:null}).then(()=>{$('[data-f="t"]',box).value=$('[data-f="x"]',box).value=""}).catch(warn)}
+  set(ref(db,`${base(c)}/memories/m${Date.now().toString(36)}`),{s,sn:subj(s).name,k:v("k"),t:v("t"),x:v("x"),v:+v("v")||3,ts:Date.now(),g:null,...(v("n")?{ns:{["n"+Date.now().toString(36)]:{t:v("n"),ts:Date.now()}}}:{}),...(box._img?{img:box._img}:{})}).then(()=>{$('[data-f="t"]',box).value=$('[data-f="x"]',box).value=$('[data-f="n"]',box).value="";box._img=null;const pv=$(".npx-mpv",box);pv.style.background="";pv.textContent="🖼";$('[data-f="mi"]',box).value=""}).catch(warn)}
 
 /* ── Catálogo ── */
 function card(id,n,gone){const hid=isM()&&!n.vis;
@@ -17217,6 +17249,17 @@ function importDoc(){
     if(!o){up[`npcs/${id}/vis`]=false;up[`npcs/${id}/ts`]=T+(SEED.length-i)}
     else{const p=pubOf({...o,...f});if(p)up[`npcPub/${id}`]=p}});
   update(ref(db,"settings"),up).then(()=>alert("NPCs importados! Eles estão ocultos: use “Liberar” nos que os jogadores podem ver.")).catch(warn)}
+function shrink(file,cb){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");g.fillStyle="#000";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.8))};im.onerror=()=>alert("Imagem inválida.");im.src=fr.result};fr.readAsDataURL(file)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,P=()=>`${b.dataset.b}/memories/${b.dataset.m}`;
+  if(a==="mnadd"){const t=(prompt("Nova nota nesta memória:")||"").trim().slice(0,400);if(t)set(ref(db,`${P()}/ns/n${Date.now().toString(36)}`),{t,ts:Date.now()}).catch(warn)}
+  if(a==="mndel"&&confirm("Apagar esta nota?"))set(ref(db,`${P()}/ns/${b.dataset.nk}`),null).catch(warn);
+  if(a==="mimrm"&&confirm("Tirar a imagem desta memória?"))set(ref(db,`${P()}/img`),null).catch(warn);
+  if(a==="mimg"){const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=()=>{if(i.files[0])shrink(i.files[0],u=>set(ref(db,`${P()}/img`),u).catch(warn))};i.click()}
+  if(a==="mirm"){const bx=b.closest(".npx-mem-box");bx._img=null;const pv=$(".npx-mpv",bx);pv.style.background="";pv.textContent="🖼";$('[data-f="mi"]',bx).value=""}});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.dataset?.a==="mvv")set(ref(db,`${t.dataset.b}/memories/${t.dataset.m}/v`),+t.value).catch(warn);
+  if(t.dataset?.f==="mi"&&t.files[0]){const bx=t.closest(".npx-mem-box");shrink(t.files[0],u=>{bx._img=u;const pv=$(".npx-mpv",bx);pv.style.background=`url('${u}') center/cover`;pv.textContent=""})}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset?.f==="v"&&t.closest(".npx-mem-box")){const v=+t.value;t.closest("label").querySelector("[data-vl]").textContent=`${v} · ${VL[v]}`}});
 /* ── Eventos ── */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,bx=b.closest(".npx-mem-box");
   if(a==="close"||(e.target.id==="npx-ov"))return close();
