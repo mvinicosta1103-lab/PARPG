@@ -3292,6 +3292,14 @@ html body input:focus,html body textarea:focus,html body select:focus{outline:no
 
 /* ═══ Sistema de Relações ═══ */
 .rl-box{margin-bottom:32px}
+.rl-npcq{margin-bottom:18px}.rl-h4{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ash,#a69d8d);margin:6px 0 10px}.rl-h4 small{text-transform:none;letter-spacing:0;font-style:italic}
+.rl-qg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.rl-q{padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(0,0,0,.3));display:flex;flex-direction:column;gap:4px}
+.rl-q b{color:var(--bone,#f0ece4);font-size:.9rem}.rl-q small{color:var(--ash,#a69d8d);font-size:.72rem}.rl-q p{font-size:.75rem;margin:2px 0 0;color:var(--ash,#a69d8d)}
+.rl-qb{display:flex;align-items:center;gap:8px;margin-top:4px}.rl-qb span{min-width:28px;text-align:center;font-weight:700;color:var(--c)}
+.rl-qb button,.npx-pr button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.15));background:rgba(0,0,0,.45);color:var(--bone,#f0ece4);cursor:pointer;font-size:1rem;line-height:1;padding:0}
+.npx-prw{overflow-x:auto;max-width:100%}.npx-pr{border-collapse:collapse;font-size:.82rem;min-width:100%}.npx-pr th,.npx-pr td{padding:6px 8px;border-bottom:1px solid var(--line,rgba(255,255,255,.08));text-align:center;white-space:nowrap}.npx-pr th:first-child,.npx-pr td:first-child{text-align:left;position:sticky;left:0;background:rgba(10,8,8,.92)}
+.npx-pc{display:inline-flex;align-items:center;gap:4px}.npx-pc span{min-width:24px;font-weight:700}.npx-pr button.off{opacity:.4}
 .rl-box h3,.rl-tab h3{color:var(--blood,#d63a46);font-size:.9rem;letter-spacing:.18em;margin-bottom:6px}
 .rl-sub{font-size:.8rem;color:var(--ash,#a69d8d);margin-bottom:14px;font-family:var(--ui,'IM Fell English',serif);font-style:italic}
 .rl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:16px;margin-bottom:18px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(0,0,0,.25))}
@@ -14680,7 +14688,9 @@ const K = {
 const LV = n => n <= -4 ? "Hostil extremo" : n < 0 ? "Tenso" : n === 0 ? "Neutro" : n <= 3 ? "Próximo" : "Inseparável";
 const sg = n => (n > 0 ? "+" : "") + n;
 
-let R = {}, UNSUB = {}, ED = {}, FIL = "", sig = "", lastUid = null, rafId = 0;
+let R = {}, UNSUB = {}, ED = {}, FIL = "", sig = "", lastUid = null, rafId = 0, NP = {}, FG = {};
+/* NPCs que o personagem conhece: liberados pelo Mestre, com nome visível, não "Desconhecido" e não esquecidos */
+const knownNpcs = cid => Object.entries(NP).filter(([nid, n]) => n && n.name && (isM() || n.vis !== false) && n.known !== "Desconhecido" && !(cid && FG[cid]?.["n_" + nid])).map(([nid, n]) => [nid, n.name]).sort((a, b) => a[1].localeCompare(b[1]));
 
 const flat = () => {
   const a = [];
@@ -14741,11 +14751,15 @@ function form(sc, withFrom) {
 }
 const fld = (f, n) => f.querySelector(`[data-f="${n}"]`);
 function fillSel() {
-  const s = ids().map(i => i + nm(i)).join("|"), o = i => `<option value="${i}">${esc(nm(i))}</option>`;
+  const o = i => `<option value="${i}">${esc(nm(i))}</option>`;
   document.querySelectorAll(".rl-form").forEach(f => {
+    const sc = f.dataset.rlf, kn = knownNpcs(sc === "m" ? fld(f, "from")?.value : sc);
+    const s = ids().map(i => i + nm(i)).join("|") + "#" + kn.map(x => x.join(":")).join("|");
     if (f.dataset.sig === s) return; f.dataset.sig = s;
-    const sc = f.dataset.rlf, to = fld(f, "to"), fr = fld(f, "from"), tv = to.value, fv = fr?.value;
-    to.innerHTML = ids().filter(i => i !== sc).map(o).join("") + '<option value="">✎ Outro / NPC…</option>';
+    const to = fld(f, "to"), fr = fld(f, "from"), tv = to.value, fv = fr?.value;
+    to.innerHTML = `<optgroup label="Personagens">${ids().filter(i => i !== sc).map(o).join("")}</optgroup>`
+      + (kn.length ? `<optgroup label="NPCs que conhece">${kn.map(([k, n]) => `<option value="n:${k}">${esc(n)}</option>`).join("")}</optgroup>` : "")
+      + '<option value="">✎ Outro / NPC…</option>';
     if (fr) fr.innerHTML = ids().map(o).join("");
     if ([...to.options].some(x => x.value === tv)) to.value = tv;
     if (fr && fv) fr.value = fv;
@@ -14765,7 +14779,7 @@ function load(f, r) {
   if (!f) return;
   const sc = f.dataset.rlf; ED[sc] = { rid: r.rid, from: r.from };
   const fr = fld(f, "from"); if (fr) { fr.value = r.from; fr.disabled = true; }
-  const to = fld(f, "to"); to.value = r.to || ""; to.dispatchEvent(new Event("change", { bubbles: true }));
+  const to = fld(f, "to"); to.value = r.to || (r.nid && [...to.options].some(x => x.value === "n:" + r.nid) ? "n:" + r.nid : ""); to.dispatchEvent(new Event("change", { bubbles: true }));
   fld(f, "npc").value = r.npc || ""; fld(f, "kind").value = r.kind || "aliado"; fld(f, "lvl").value = r.lvl | 0;
   fld(f, "note").value = r.note || ""; const g = fld(f, "gm"); if (g) g.checked = !!r.gm;
   fld(f, "lvl").dispatchEvent(new Event("input", { bubbles: true }));
@@ -14777,8 +14791,10 @@ function save(f) {
   if (!from) return alert("Nenhum personagem disponível.");
   if (!to && !npc) return alert("Escolha um personagem ou informe o nome do NPC.");
   if (to === from) return alert("Um personagem não pode ter relação consigo mesmo.");
-  const rid = ED[sc]?.rid || "r" + Date.now().toString(36), g = fld(f, "gm");
-  const v = { to: to || null, npc: to ? null : npc, kind: fld(f, "kind").value, lvl: +fld(f, "lvl").value || 0, note: fld(f, "note").value.trim(), gm: g ? g.checked : (R[from]?.[rid]?.gm || false), ts: Date.now() };
+  const nid = to.startsWith("n:") ? to.slice(2) : null, old = ED[sc]?.rid;
+  const rid = nid ? "n_" + nid : old || "r" + Date.now().toString(36), g = fld(f, "gm");
+  if (nid && old && old !== rid) set(ref(db, `characters/${from}/relations/${old}`), null).catch(() => {});
+  const v = { to: nid ? null : (to || null), npc: nid ? NP[nid]?.name || "NPC" : (to ? null : npc), ...(nid ? { nid } : {}), kind: fld(f, "kind").value, lvl: +fld(f, "lvl").value || 0, note: fld(f, "note").value.trim(), gm: g ? g.checked : (R[from]?.[rid]?.gm || false), ts: Date.now() };
   set(ref(db, `characters/${from}/relations/${rid}`), v).then(() => reset(f)).catch(warn);
 }
 
@@ -14788,6 +14804,15 @@ function paintSheet(id) {
   const rels = flat().filter(r => r.from === id);
   $(".rl-wrap", d).innerHTML = rels.length ? web(rels, id) : "";
   $(".rl-list", d).innerHTML = rels.map(r => card(r, false)).join("") || '<div class="rl-empty">Nenhuma relação registrada ainda.</div>';
+  const q = $(".rl-npcq", d); if (q) {
+    const kn = knownNpcs(id), mine = R[id] || {};
+    q.innerHTML = kn.length ? `<h4 class="rl-h4">Nível de relação com os NPCs que você conhece</h4><div class="rl-qg">` + kn.map(([nid, n]) => {
+      const r = mine["n_" + nid], l = r ? r.lvl | 0 : 0, k = K[r?.kind] || K.aliado;
+      return `<div class="rl-q" style="--c:${r ? k[2] : "#8d99ae"}"><b>${esc(n)}</b><small>${r ? k[1] + " · " : ""}${LV(l)}</small><div class="rl-qb"><button data-rl="q" data-f="${id}" data-n="${nid}" data-d="-1" title="Diminuir">−</button><span>${sg(l)}</span><button data-rl="q" data-f="${id}" data-n="${nid}" data-d="1" title="Aumentar">+</button></div></div>`;
+    }).join("") + `</div>` : `<div class="rl-empty">Você ainda não conhece nenhum NPC. Quando o Mestre revelar alguém, ele aparece aqui.</div>`;
+    const seen = Object.entries(NP).flatMap(([nid, n]) => Object.values(n?.rel || {}).filter(x => x.to === "c_" + id && (isM() || x.vis !== false) && (n.name || isM())).map(x => ({ ...x, who: n.name || "???" })));
+    q.innerHTML += seen.length ? `<h4 class="rl-h4">Como os NPCs te veem <small>(definido pelo Mestre)</small></h4><div class="rl-qg">` + seen.map(x => { const k = K[x.kind] || K.aliado, l = x.lvl | 0; return `<div class="rl-q" style="--c:${k[2]}"><b>${esc(x.who)}</b><small>${k[1]} · ${LV(l)}</small><div class="rl-qb"><span>${sg(l)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("") + `</div>` : "";
+  }
 }
 function paintM() {
   const b = $("#rl-master"); if (!b) return;
@@ -14803,7 +14828,7 @@ function inject(sh) {
   const id = sh.id, tabs = sh.querySelector(".char-tabs"); if (!tabs || sh.querySelector(".rl-link")) return;
   const link = document.createElement("div"); link.className = "char-tab-link rl-link"; link.textContent = "Relações"; tabs.appendChild(link);
   const d = document.createElement("div"); d.id = id + "-relacoes"; d.className = "char-tab-content rl-tab";
-  d.innerHTML = `<h3>Relações</h3><p class="rl-sub">Os laços desta alma: aliados, rivais, amores, dívidas… Linhas tracejadas indicam relações negativas.</p>` + form(id, false) + `<div class="rl-wrap"></div><div class="rl-list"></div>`;
+  d.innerHTML = `<h3>Relações</h3><p class="rl-sub">Os laços desta alma: aliados, rivais, amores, dívidas… Linhas tracejadas indicam relações negativas.</p>` + `<div class="rl-npcq"></div>` + form(id, false) + `<div class="rl-wrap"></div><div class="rl-list"></div>`;
   ([...sh.querySelectorAll(".char-tab-content")].pop() || tabs).after(d);
   link.onclick = () => {
     sh.querySelectorAll(".char-tab-link").forEach(x => x.classList.remove("active"));
@@ -14830,6 +14855,10 @@ document.addEventListener("click", e => {
   const a = b.dataset.rl, f = b.closest(".rl-form");
   if (a === "save" && f) save(f);
   else if (a === "cancel" && f) reset(f);
+  else if (a === "q") {
+    const cid = b.dataset.f, nid = b.dataset.n, cur = R[cid]?.["n_" + nid] || {}, l = Math.max(-5, Math.min(5, (cur.lvl | 0) + +b.dataset.d));
+    set(ref(db, `characters/${cid}/relations/n_${nid}`), { to: null, npc: NP[nid]?.name || "NPC", nid, kind: cur.kind || (l < 0 ? "desconfianca" : "aliado"), lvl: l, note: cur.note || "", gm: !!cur.gm, ts: Date.now() }).catch(warn);
+  }
   else if (a === "edit") {
     const r = R[b.dataset.f]?.[b.dataset.r]; if (!r) return;
     load(b.closest("#rl-master") ? $('.rl-form[data-rlf="m"]') : $(`.rl-form[data-rlf="${b.dataset.f}"]`), { ...r, from: b.dataset.f, rid: b.dataset.r });
@@ -14838,6 +14867,7 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.matches("[data-rl-fil]")) { FIL = t.value; paintM(); }
+  if (t.dataset?.f === "from" && t.closest(".rl-form")) { t.closest(".rl-form").dataset.sig = ""; fillSel(); }
   if (t.dataset?.f === "to") t.closest(".rl-form").querySelector("[data-f-npc]").style.display = t.value ? "none" : "";
 });
 document.addEventListener("input", e => {
@@ -14849,6 +14879,8 @@ document.addEventListener("input", e => {
 function sub(id) {
   if (UNSUB[id]) return;
   UNSUB[id] = onValue(ref(db, `characters/${id}/relations`), s => { R[id] = s.val() || {}; paintAll(); }, () => {});
+  UNSUB["fg:" + id] = onValue(ref(db, `characters/${id}/forgot`), s => { FG[id] = s.val() || {}; fillSel(); paintAll(); }, () => {});
+  if (!UNSUB.np) UNSUB.np = onValue(ref(db, isM() ? "settings/npcs" : "settings/npcPub"), s => { NP = s.val() || {}; fillSel(); paintAll(); }, () => {});
 }
 function ensure() {
   const acc = own();
@@ -14860,7 +14892,7 @@ new MutationObserver(() => { if (!rafId) rafId = requestAnimationFrame(() => { r
 setInterval(ensure, 1500);
 onAuthStateChanged(auth, u => {
   const uid = u ? u.uid : null;
-  if (uid !== lastUid) { Object.values(UNSUB).forEach(f => { try { f(); } catch (e) {} }); UNSUB = {}; R = {}; ED = {}; sig = ""; lastUid = uid; }
+  if (uid !== lastUid) { Object.values(UNSUB).forEach(f => { try { f(); } catch (e) {} }); UNSUB = {}; R = {}; ED = {}; NP = {}; FG = {}; sig = ""; lastUid = uid; }
   if (u) ensure();
 });
 </script>
@@ -17223,7 +17255,21 @@ function injectMaster(){const m=$("#master");if(!isM()||!m||!m.querySelector(".m
   const b=document.createElement("div");b.id="npx-master";b.className="dcmesa npx";
   b.innerHTML=`<h3>Catálogo de NPCs</h3><p class="sub">Crie NPCs (vivos, mortos, misteriosos…) e escolha quais os jogadores veem. Relações e memórias de cada NPC ficam no editor.</p><div class="npx-bar"><button class="pri" data-a="new">+ Novo NPC</button><button data-a="imp">⇩ Importar NPCs do documento (42)</button><button data-a="snew">+ Nova temporada</button></div><div class="npx-seasons npx-bar"></div><div class="npx-groups"></div>`;
   const an=[...m.querySelectorAll(".master-section")].find(s=>/Todos os Personagens/i.test(s.querySelector(".master-section-title")?.textContent||""));an?an.before(b):m.appendChild(b);paintMaster()}
-function paintAll(){if(DUST.size)return;sheets().forEach(s=>{paintCat(s);const mb=$(".npx-mem-box",s);if(mb)paintMem(mb)});paintMaster();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
+/* ── Aba do Mestre: níveis de relação NPC → jogadores (settings/npcs/{nid}/rel/p_{charId}) ── */
+function injectPRel(){const m=$("#master");if(!isM()||!m||!m.querySelector(".master-section")||$("#npx-prel"))return;
+  const b=document.createElement("div");b.id="npx-prel";b.className="dcmesa npx";
+  b.innerHTML=`<h3>Relações dos NPCs com os Jogadores</h3><p class="sub">Dê pontos/níveis de relação (−5 a +5) de cada NPC para cada personagem. 👁 = o jogador vê este nível na aba “Relações” da ficha.</p><div class="npx-bar"><input class="npx-prq" placeholder="Buscar NPC…"><select class="npx-prk" title="Tipo usado em relações novas">${KO}</select></div><div class="npx-prw"></div>`;
+  const an=$("#npx-master");an?an.after(b):m.appendChild(b);paintPRel()}
+function paintPRel(){const b=$("#npx-prel");if(!b)return;const q=($(".npx-prq",b).value||"").toLowerCase(),cs=ids();
+  const l=Object.entries(N).filter(([,n])=>!q||(n.name||"").toLowerCase().includes(q)).sort((a,c)=>(a[1].name||"").localeCompare(c[1].name||""));
+  $(".npx-prw",b).innerHTML=!l.length||!cs.length?'<div class="npx-empty">Sem NPCs ou personagens.</div>':`<table class="npx-pr"><tr><th>NPC</th>${cs.map(c=>`<th>${esc(nm(c))}</th>`).join("")}</tr>${l.map(([nid,n])=>`<tr><td>${esc(n.name||"?")}${n.vis?"":' <span class="npx-bd" style="--c:#888">Oculto</span>'}</td>${cs.map(c=>{const r=n.rel?.["p_"+c],k=K[r?.kind];return `<td><span class="npx-pc" title="${r?esc(K[r.kind]?.[0]||""):"Sem relação"}"><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="-1">−</button><span style="color:${k?k[1]:"inherit"}">${r?sg(r.lvl|0):"·"}</span><button data-a="prd" data-n="${nid}" data-c="${c}" data-d="1">+</button>${r?`<button data-a="prv" data-n="${nid}" data-c="${c}" class="${r.vis?"":"off"}" title="${r.vis?"Visível ao jogador":"Só o Mestre vê"}">👁</button><button data-a="prx" data-n="${nid}" data-c="${c}" title="Remover">✕</button>`:""}</span></td>`}).join("")}</tr>`).join("")}</table>`}
+function setPRel(nid,c,fn){const rel={...(N[nid]?.rel||{})},k="p_"+c,cur=rel[k];const v=fn(cur);if(v)rel[k]=v;else delete rel[k];put(nid,{rel:Object.keys(rel).length?rel:null})}
+document.addEventListener("click",e=>{const b=e.target.closest("#npx-prel [data-a]");if(!b||!isM())return;const{n,c,a}={n:b.dataset.n,c:b.dataset.c,a:b.dataset.a};
+  if(a==="prd")setPRel(n,c,r=>({to:"c_"+c,kind:r?.kind||$(".npx-prk").value,lvl:Math.max(-5,Math.min(5,(r?.lvl|0)+ +b.dataset.d)),note:r?.note||"",vis:r?r.vis:true}));
+  if(a==="prv")setPRel(n,c,r=>r&&{...r,vis:!r.vis});
+  if(a==="prx"&&confirm("Remover esta relação?"))setPRel(n,c,()=>null)});
+document.addEventListener("input",e=>{if(e.target.classList?.contains("npx-prq"))paintPRel()});
+function paintAll(){if(DUST.size)return;sheets().forEach(s=>{paintCat(s);const mb=$(".npx-mem-box",s);if(mb)paintMem(mb)});paintMaster();paintPRel();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
 
 /* ── Tempo real ── */
 function sub(path,fn){if(U[path])return;U[path]=onValue(ref(db,path),s=>{fn(s.val()||{});paintAll()},()=>{})}
@@ -17233,7 +17279,7 @@ function ensure(){
   sub(isM()?"settings/npcs":"settings/npcPub",v=>N=v);sub("settings/npcSeasons",v=>S=v);
   const acc=own();sheets().forEach(s=>{if(!acc.includes(s.id))return;
     sub(`characters/${s.id}/memories`,v=>M[s.id]=v);sub(`characters/${s.id}/forgot`,v=>F[s.id]=v);sub(`characters/${s.id}/relations`,v=>RL[s.id]=v);inject(s)});
-  injectMaster();const g=ids().map(i=>i+nm(i)).join("|");if(g!==sig){sig=g;paintAll()}runDust()}
+  injectMaster();injectPRel();const g=ids().map(i=>i+nm(i)).join("|");if(g!==sig){sig=g;paintAll()}runDust()}
 new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ensure()})}).observe(document.body,{childList:true,subtree:true});
 setInterval(ensure,1500);
 onAuthStateChanged(auth,u=>{const uid=u?u.uid:null;if(uid!==lastUid){Object.values(U).forEach(f=>{try{f()}catch{}});U={};N={};S={};M={};F={};RL={};sig="";lastUid=uid}if(u)ensure()});
