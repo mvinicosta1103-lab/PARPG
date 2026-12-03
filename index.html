@@ -17368,10 +17368,12 @@ html.perf-min :is(#rl-ambient,#dc-ambimg,#rl-bgimg,.pa-ray){display:none!importa
 html.perf-min body::before{display:none!important}
 html.perf-min .npx-glowfx{display:none}
 
-.pa-logo{margin:0 auto;line-height:0;font-size:0}
-.pa-logo img{display:block;margin:0 auto;width:min(560px,88vw);height:auto;filter:drop-shadow(0 0 18px rgba(179,0,0,.55)) drop-shadow(0 6px 20px rgba(0,0,0,.8));animation:paLogoIn 1.6s cubic-bezier(.2,.7,.2,1) .15s both}
-@keyframes paLogoIn{0%{opacity:0;transform:scale(1.08);filter:blur(10px) brightness(2.2) drop-shadow(0 0 0 transparent)}60%{opacity:1}100%{opacity:1;transform:none;filter:drop-shadow(0 0 18px rgba(179,0,0,.55)) drop-shadow(0 6px 20px rgba(0,0,0,.8))}}
-html.perf-lite .pa-logo img,html.perf-min .pa-logo img{filter:none;animation-duration:.6s}
+.pa-logo{position:relative;margin:0 auto;line-height:0;font-size:0;isolation:isolate}
+.pa-logo::before{content:"";position:absolute;inset:-10% 5%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(179,0,0,.42),rgba(120,0,0,.15) 60%,transparent);opacity:0;animation:paLogoGlow 1.6s .4s ease-out forwards}
+.pa-logo img{display:block;margin:0 auto;width:min(560px,88vw);height:auto;animation:paLogoIn 1.6s cubic-bezier(.2,.7,.2,1) .15s both}
+@keyframes paLogoIn{0%{opacity:0;transform:scale(1.08);filter:blur(10px) brightness(2.2)}60%{opacity:1}100%{opacity:1;transform:none;filter:none}}
+@keyframes paLogoGlow{to{opacity:1}}
+html.perf-lite .pa-logo img{animation-duration:.6s}html.perf-min .pa-logo img,html.perf-min .pa-logo::before{animation:none!important;opacity:1}
 @media(prefers-reduced-motion:reduce){.pa-logo img{animation:none}}
 </style>
 <script id="perf-gov">(function(){try{
@@ -17387,9 +17389,9 @@ function tick(){
   if(m==='on'&&!d.classList.contains('perf-min')&&lt<3){lt=0;return}
   busy=true;sample(1200,function(p){busy=false;if(p==null)return;
     var slow=p>26||lt>=3;lt=0;
-    if(slow){good=0;if(++bad>=2)down()}else{bad=0;if(p<18&&++good>=8)up()}});
+    if(slow){good=0;if(++bad>=(performance.now()<40000?1:2))down()}else{bad=0;if(p<18&&++good>=8)up()}});
 }
-setTimeout(function(){setInterval(tick,7000)},4000);
+setTimeout(function(){tick();setInterval(tick,5000)},2500);
 /* proteção: um erro de um módulo não derruba os outros, e erros repetidos não inundam o console */
 var errs=0,win=Date.now();
 function guard(ev){var n=Date.now();if(n-win>5000){win=n;errs=0}if(++errs>20){try{ev.preventDefault()}catch(e){}}}
@@ -17399,5 +17401,41 @@ addEventListener('pageshow',function(e){if(e.persisted)d.classList.remove('perf-
 /* imagens: decodificam fora da thread principal */
 new MutationObserver(function(rs){for(var i=0;i<rs.length;i++){var a=rs[i].addedNodes;for(var j=0;j<a.length;j++){var n=a[j];if(n.nodeType!==1)continue;var ims=n.tagName==='IMG'?[n]:n.querySelectorAll?n.querySelectorAll('img'):[];for(var k=0;k<ims.length;k++){var im=ims[k];if(!im.decoding||im.decoding==='auto')im.decoding='async';if(!im.loading||im.loading==='auto')if(!im.closest('#tt'))im.loading='lazy'}}}}).observe(document.body,{childList:true,subtree:true});
 }catch(e){}})();</script>
+<style id="elrev-css">
+#pa-els .pa-el.elr-off{display:none}
+html.elr-m #pa-els .pa-el{cursor:pointer}
+html.elr-m #pa-els .pa-el.elr-off{display:block;opacity:.18!important;filter:grayscale(1)}
+html.elr-m #pa-els .pa-el.elr-off::before{content:"🔒";position:absolute;right:-6px;bottom:-6px;font-size:13px;opacity:1;filter:none}
+.pa-orbit .pa-el.elr-off{display:none}
+#pa-els .pa-el.elr-new{animation:elrIn 2.2s cubic-bezier(.2,.7,.2,1) both!important}
+@keyframes elrIn{0%{opacity:0;scale:.3;filter:blur(10px) brightness(3)}50%{opacity:1;filter:blur(2px) brightness(2) drop-shadow(0 0 24px var(--c))}100%{opacity:.92;scale:1;filter:none}}
+#elr-hint{text-align:center;font-size:.72rem;opacity:.6;margin:-22px 0 22px;font-style:italic}
+</style>
+<script type="module">
+/* ELEMENTOS REVELADOS — o Mestre liga/desliga cada símbolo do cabeçalho (settings/elementsRevealed). Sem dados = todos visíveis. */
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import{getDatabase,ref,onValue,set}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+const auth=getAuth(),db=getDatabase(),MASTER="mestre@parpg.com",R=document.documentElement;
+const K=["sangue","morte","medo","conhecimento","energia","luz","vida"];
+const isM=()=>(auth.currentUser?.email||"").toLowerCase()===MASTER;
+let V=null,un=null;try{V=JSON.parse(localStorage.getItem("elr")||"null")}catch{}
+const on=k=>!V||V[k]!==false;
+function paint(prev){
+  const box=document.getElementById("pa-els");
+  document.querySelectorAll(".pa-el").forEach(el=>{const k=K.find(x=>el.querySelector("i")?.getAttribute("style")?.includes("--sg-"+x));if(!k)return;el.dataset.k=k;
+    const was=!el.classList.contains("elr-off");el.classList.toggle("elr-off",!on(k));
+    if(isM())el.title=(on(k)?"Visível — clique para ocultar: ":"Oculto — clique para revelar: ")+(el.dataset.l||k);
+    if(prev&&!was&&on(k)&&box?.contains(el)&&!isM()){el.classList.remove("elr-new");void el.offsetWidth;el.classList.add("elr-new");setTimeout(()=>el.classList.remove("elr-new"),2400)}});
+  R.classList.toggle("elr-m",isM());
+  let h=document.getElementById("elr-hint");
+  if(isM()&&box){if(!h){h=document.createElement("div");h.id="elr-hint";box.after(h)}h.textContent="Mestre: clique num símbolo para revelar/ocultar o elemento aos jogadores.";}else h?.remove();
+}
+document.addEventListener("click",e=>{const el=e.target.closest("#pa-els .pa-el");if(!el||!isM())return;const k=el.dataset.k;if(!k)return;
+  const nv={};K.forEach(x=>nv[x]=on(x));nv[k]=!nv[k];set(ref(db,"settings/elementsRevealed"),nv).catch(()=>alert("Sem permissão (regras do Firebase)."))});
+onAuthStateChanged(auth,u=>{if(un){un();un=null}paint(false);if(!u)return;
+  un=onValue(ref(db,"settings/elementsRevealed"),s=>{V=s.val()||null;try{localStorage.setItem("elr",JSON.stringify(V))}catch{}paint(true)},()=>{})});
+let elrRaf=0;new MutationObserver(rs=>{if(elrRaf)return;for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&(n.classList?.contains("pa-el")||n.querySelector?.(".pa-el"))){elrRaf=requestAnimationFrame(()=>{elrRaf=0;paint(false)});return}}).observe(document.body,{childList:true,subtree:true});
+paint(false);
+</script>
 </body>
 </html>
