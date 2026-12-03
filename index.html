@@ -3304,10 +3304,10 @@ html body input:focus,html body textarea:focus,html body select:focus{outline:no
 @keyframes npxRe{0%{opacity:0;filter:blur(14px) brightness(3) saturate(0);transform:scale(.97)}35%{opacity:.8;filter:blur(7px) brightness(2.2) saturate(.4)}70%{filter:blur(1.5px) brightness(1.3)}100%{opacity:1;filter:none;transform:none}}
 .npx-glowfx{position:absolute;inset:0;pointer-events:none;border-radius:inherit;overflow:hidden;z-index:2}
 .npx-glowfx::before{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 50% 50%,rgba(255,250,225,.95),rgba(255,236,170,.45) 25%,transparent 55%);animation:npxLight 2.4s ease-out both;mix-blend-mode:screen}
-.npx-glowfx::after{content:"";position:absolute;top:0;bottom:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,248,220,.75),transparent);filter:blur(6px);animation:npxSweep 1.8s .2s ease-in-out both}
+.npx-glowfx::after{content:"";position:absolute;top:0;bottom:0;left:-50%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,248,220,.75),transparent);filter:blur(6px);animation:npxSweep 1.8s .2s ease-in-out both}
 .npx-glowfx i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff6d6;box-shadow:0 0 8px 2px rgba(255,230,150,.9);opacity:0;animation:npxMote 1.8s ease-out both}
 @keyframes npxLight{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
-@keyframes npxSweep{0%{left:-50%}100%{left:110%}}
+@keyframes npxSweep{0%{transform:translateX(0)}100%{transform:translateX(356%)}}
 @keyframes npxMote{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-60px)}}
 .npx-fz{color:transparent;text-shadow:0 0 7px rgba(200,190,170,.75);user-select:none;letter-spacing:-.05em}
 .npx-mimg{display:block;max-width:100%;max-height:260px;border-radius:10px;margin:8px 0;transition:filter .6s}
@@ -15076,7 +15076,7 @@ new MutationObserver(ms => {
   ms.forEach(m => { const n = m.target.nodeType === 3 ? m.target.parentElement : m.target; const e = n?.closest?.(SEL); if (e) q.add(e); });
   q.forEach(run);
 }).observe(document.body, { subtree: true, childList: true, characterData: true });
-document.addEventListener("pointermove", e => { const s = $("#am-spot"); if (s && CFG?.spot) s.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; }, { passive: true });
+{ let px = 0, py = 0, pr = 0; document.addEventListener("pointermove", e => { if (!CFG?.spot || document.documentElement.classList.contains("perf-lite")) return; px = e.clientX; py = e.clientY; if (!pr) pr = requestAnimationFrame(() => { pr = 0; const s = $("#am-spot"); if (s) s.style.transform = `translate(${px}px,${py}px)`; }); }, { passive: true }); }
 </script>
 <script>(function(){try{var r=document.documentElement,fx=document.createElement('div'),g=document.createElement('div'),t=0;
 fx.id='abyss-fx';g.id='abyss-gauge';fx.setAttribute('aria-hidden','true');g.setAttribute('aria-hidden','true');g.innerHTML='<i></i><b>\u22120 m</b>';
@@ -16734,8 +16734,8 @@ onAuthStateChanged(auth, u => { if (!u || sub) return; sub = 1;
 #login-screen input{background:rgba(0,0,0,.45) !important;border:0 !important;border-bottom:1px solid rgba(127,207,224,.4) !important;border-radius:6px 6px 0 0 !important;transition:box-shadow .3s,border-color .3s}
 #login-screen input:focus{border-bottom-color:var(--brass) !important;box-shadow:0 8px 22px -10px var(--brass) !important}
 #login-screen button{position:relative;overflow:hidden;font-family:'Abissal',serif !important;font-size:1.05rem !important;letter-spacing:.2em !important;background:linear-gradient(135deg,#7d1424,#c9283f 55%,#e2566a) !important;border:1px solid rgba(255,255,255,.25) !important;box-shadow:0 10px 30px -8px rgba(201,40,63,.7)}
-#login-screen button::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:paShine 4.5s ease-in-out infinite}
-@keyframes paShine{0%,60%{left:-60%}100%{left:130%}}
+#login-screen button::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);will-change:transform;animation:paShine 4.5s ease-in-out infinite}
+@keyframes paShine{0%,60%{transform:translateX(0) skewX(-20deg)}100%{transform:translateX(475%) skewX(-20deg)}}
 @media(prefers-reduced-motion:reduce){.pa-ray,.pa-sig g,.pa-ht b,#login-screen button::after{animation:none!important}.pa-ht b,#pa-hero p{opacity:1}}
 html.perf-lite .pa-ray{display:none}
 /* ═════ PAINEL DO MESTRE ═════ */
@@ -17109,7 +17109,7 @@ const seen=k=>SEEN.has(k),mark=k=>{SEEN.add(k);try{localStorage.setItem("npx-see
 /* ── Animação de poeira: varredura apaga o elemento da esquerda p/ direita e solta cinzas ── */
 function dust(el,done){
   if(!el.getClientRects().length||matchMedia("(prefers-reduced-motion:reduce)").matches){done();return}
-  const r=el.getBoundingClientRect(),pad=100,lite=window.__PERF_LITE,st=Math.max(lite?7:4,Math.ceil(Math.sqrt(r.width*r.height/(lite?500:1300)))),P=[];
+  const r=el.getBoundingClientRect(),pad=100,lite=window.__PERF_LITE,st=Math.max(document.documentElement.classList.contains("perf-min")?12:lite?7:4,Math.ceil(Math.sqrt(r.width*r.height/(lite?500:1300)))),P=[];
   const cv=document.createElement("canvas");cv.width=r.width+pad*2;cv.height=r.height+pad*2;
   cv.style.cssText=`position:fixed;left:${r.left-pad}px;top:${r.top-pad}px;pointer-events:none;z-index:9000`;document.body.appendChild(cv);
   const g=cv.getContext("2d"),col=[getComputedStyle(el).borderTopColor,"#9a8f7d","#6b6458","#c9bfae"];
@@ -17343,5 +17343,55 @@ new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ensure()}
 setInterval(ensure,1500);
 onAuthStateChanged(auth,u=>{const uid=u?u.uid:null;if(uid!==lastUid){Object.values(U).forEach(f=>{try{f()}catch{}});U={};N={};PUB={};NS={};S={};M={};F={};RL={};sig="";lastUid=uid}if(u)ensure()});
 </script>
+<style id="perf-plus">
+/* ═════ DESEMPENHO+ : celular/PC, listas pesadas, nível mínimo ═════ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,video,canvas,svg{max-width:100%}
+#tt canvas,#tt-board canvas{max-width:none}
+:is(button,a,select,label,summary,[role=button],input[type=checkbox],input[type=range]){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+p,li,td,.npx-mem,.rl-card,.npx-card{overflow-wrap:anywhere}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+  :is(.rl-qb,.npx-pc,.npx-bar,.npx-mem,.rl-bt) button{min-height:36px;min-width:36px}}
+@media (max-width:600px){body{padding-left:10px!important;padding-right:10px!important}
+  .pa-ht{font-size:min(35px,6.2vw)!important;white-space:nowrap}
+  #login-screen input::placeholder{font-size:13px;letter-spacing:.04em}
+  .rl-form,.npx-f{grid-template-columns:1fr!important}.rl-qg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .npx-md{width:calc(100vw - 16px)!important;max-height:calc(100dvh - 24px)!important;overflow:auto}}
+/* listas longas: o navegador não desenha o que está fora da tela */
+.rl-card,.npx-mem,.npx-card,.rl-q,.npx-ss>.npx-grid>*{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.npx-glow,.npx-glow *,[data-dust]{content-visibility:visible}
+/* tudo parado com a aba em segundo plano */
+html.perf-hidden *,html.perf-hidden *::before,html.perf-hidden *::after{animation-play-state:paused!important}
+/* NÍVEL MÍNIMO: só entra se até o modo leve engasgar */
+html.perf-min *:not([class*=spin]):not([class*=load]),html.perf-min *::before,html.perf-min *::after{animation:none!important;transition:none!important;box-shadow:none!important}
+html.perf-min :is(#rl-ambient,#dc-ambimg,#rl-bgimg,.pa-ray){display:none!important}
+html.perf-min body::before{display:none!important}
+html.perf-min .npx-glowfx{display:none}
+</style>
+<script id="perf-gov">(function(){try{
+var d=document.documentElement,bad=0,good=0,lt=0,busy=false;
+/* tarefas longas (>50 ms) contam como engasgo */
+try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>120)lt++})}).observe({entryTypes:['longtask']})}catch(e){}
+function sample(ms,cb){var last=0,t0=0,ds=[];function f(t){if(document.hidden)return cb(null);if(last)ds.push(t-last);last=t;if(!t0)t0=t;if(t-t0<ms)requestAnimationFrame(f);else{ds.sort(function(a,b){return a-b});cb(ds[Math.floor(ds.length*.85)]||16)}}requestAnimationFrame(f)}
+function down(){if(!d.classList.contains('perf-lite')){d.classList.add('perf-lite');window.__PERF_LITE=true}else d.classList.add('perf-min');bad=0;good=0}
+function up(){if(d.classList.contains('perf-min')){d.classList.remove('perf-min')}good=0}
+function tick(){
+  if(busy||document.hidden)return;var m=window.__perfMode?window.__perfMode():'auto';
+  if(m==='off'){d.classList.remove('perf-min');return}
+  if(m==='on'&&!d.classList.contains('perf-min')&&lt<3){lt=0;return}
+  busy=true;sample(1200,function(p){busy=false;if(p==null)return;
+    var slow=p>26||lt>=3;lt=0;
+    if(slow){good=0;if(++bad>=2)down()}else{bad=0;if(p<18&&++good>=8)up()}});
+}
+setTimeout(function(){setInterval(tick,7000)},4000);
+/* proteção: um erro de um módulo não derruba os outros, e erros repetidos não inundam o console */
+var errs=0,win=Date.now();
+function guard(ev){var n=Date.now();if(n-win>5000){win=n;errs=0}if(++errs>20){try{ev.preventDefault()}catch(e){}}}
+addEventListener('error',guard,true);addEventListener('unhandledrejection',function(ev){guard(ev);try{ev.preventDefault()}catch(e){}});
+/* volta do cache do navegador sem ficar pausado */
+addEventListener('pageshow',function(e){if(e.persisted)d.classList.remove('perf-hidden')});
+/* imagens: decodificam fora da thread principal */
+new MutationObserver(function(rs){for(var i=0;i<rs.length;i++){var a=rs[i].addedNodes;for(var j=0;j<a.length;j++){var n=a[j];if(n.nodeType!==1)continue;var ims=n.tagName==='IMG'?[n]:n.querySelectorAll?n.querySelectorAll('img'):[];for(var k=0;k<ims.length;k++){var im=ims[k];if(!im.decoding||im.decoding==='auto')im.decoding='async';if(!im.loading||im.loading==='auto')if(!im.closest('#tt'))im.loading='lazy'}}}}).observe(document.body,{childList:true,subtree:true});
+}catch(e){}})();</script>
 </body>
 </html>
