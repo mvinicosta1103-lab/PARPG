@@ -10150,13 +10150,6 @@ function buildTitlePane(){
                 <button class="cmd-btn cmd-btn-ghost" onclick="setTitleVanity(false)">🚫 Ocultar Todos</button>
             </div>
         </div>
-        <div class="cmd-subsection">
-            <div class="cmd-subsection-title">Efeito de Sangue da Logo — <span id="blood-fx-state">Ativado</span></div>
-            <div class="cmd-actions" style="margin-top:0;">
-                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(true)">🩸 Ativar</button>
-                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(false)">🚫 Desativar</button>
-            </div>
-        </div>
         <div class="cmd-actions">
             <button class="cmd-btn cmd-btn-primary" onclick="cmdApplyTitle()">✦ Aplicar Título</button>
             <button class="cmd-btn cmd-btn-danger"  onclick="cmdRemoveTitle()">✕ Remover Título</button>
@@ -10188,6 +10181,13 @@ function buildSheetPane(){
 function buildFxPane(){
     const fxColors = ['#000000','#ffffff','#ff0000','#b30000','#00d4ff','#a780ff','#ffb347','#10c090','#ff6a00','#ff69b4'];
     return `
+        <div class="cmd-subsection">
+            <div class="cmd-subsection-title">Sangue na Logo do Site — <span id="blood-fx-state">Ativado</span></div>
+            <div class="cmd-actions" style="margin-top:0;">
+                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(true)">🩸 Ativar</button>
+                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(false)">🚫 Desativar</button>
+            </div>
+        </div>
         <div class="cmd-subsection">
             <div class="cmd-subsection-title">Tipo de Efeito</div>
             <div class="cmd-type-toggle" id="cmd-fx-type-toggle">
