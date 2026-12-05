@@ -17157,7 +17157,7 @@ const revTo=(n,c)=>!!(n.vis||n.visTo?.[c]);
 const knows=(nid,c)=>revTo(N[nid]||{},c)&&!F[c]?.["n_"+nid];
 const revLbl=n=>n.vis?"Todos":Object.keys(n.visTo||{}).filter(c=>n.visTo[c]&&ids().includes(c)).map(nm).join(", ");
 const nName=(n,id)=>n?.name||"???";
-const subj=(k,sn)=>k.startsWith("c_")?{name:nm(k.slice(2)),n:0}:{name:N[k.slice(2)]?.name||sn||"Figura sem nome",n:1};
+const subj=(k,sn)=>(k=String(k||""),k).startsWith("c_")?{name:nm(k.slice(2)),n:0}:{name:N[k.slice(2)]?.name||sn||"Figura sem nome",n:1};
 const base=c=>c.k==="c"?`characters/${c.i}`:`settings/npcs/${c.i}`;
 const data=c=>c.k==="c"?{m:M[c.i]||{},f:F[c.i]||{}}:{m:N[c.i]?.memories||{},f:N[c.i]?.forgot||{}};
 function subjList(c){const s=ids().filter(i=>!(c.k==="c"&&i===c.i)).map(i=>({key:"c_"+i,name:nm(i)}));
@@ -17178,13 +17178,13 @@ function paintMem(box){
   const c={k:box.dataset.k,i:box.dataset.i},{m,f}=data(c),b=base(c),sel=$('[data-f="s"]',box);
   const o=subjList(c).map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("");
   if(sel.dataset.sig!==o){const v=sel.value;sel.innerHTML=o;sel.dataset.sig=o;if(v)sel.value=v}
-  const ent=Object.entries(m).sort((a,b)=>b[1].ts-a[1].ts),ks=[...new Set(ent.map(([,x])=>x.s))],canR=g=>isM()||g.by!=="gm";
+  const ent=Object.entries(m).filter(([,x])=>x&&typeof x==="object").sort((a,b)=>b[1].ts-a[1].ts),ks=[...new Set(ent.map(([,x])=>x.s))],canR=g=>isM()||g.by!=="gm";
   setH($(".npx-strip",box),ks.map(k=>{const g=f[k],sn=ent.find(([,x])=>x.s===k)[1].sn,s=subj(k,sn),dk=`${b}|f|${k}|${g?.ts}`,dd=g&&!seen(dk),gone=g&&!dd;
     const gp=`${b}|f|${k}|`,rg=!g&&wasGone(gp);
     return `<div class="npx-chip${gone?" gone":""}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${gp}"`:""}><i>${gone?"?":ini(s.name)}</i><span>${gone?"???":esc(s.name)}</span>${g?(canR(g)?`<button data-a="frg" data-b="${b}" data-s="${k}">Relembrar</button>`:""):`<button data-a="fgt" data-b="${b}" data-s="${k}" data-n="${esc(s.name)}">Esquecer</button>`}</div>`}).join(""));
   if($(".npx-ai-ed",box))return; /* Mestre editando texto da IA: não redesenha por baixo dele */
   setH($(".npx-ml",box),ent.map(([id,x])=>{const eg=x.g||f[x.s],dk=eg&&`${b}|m|${id}|${eg.ts}`,dd=eg&&!seen(dk),gone=eg&&!dd,s=subj(x.s,x.sn),K3={boa:"☀ Boa",ruim:"☾ Ruim",mista:"◐ Agridoce"}[x.k]||"";
-    const acts=(!eg?`<button data-a="mfg" data-b="${b}" data-m="${id}">Esquecer</button>`:x.g&&canR(x.g)?`<button data-a="mrs" data-b="${b}" data-m="${id}">Relembrar</button>`:"")+(isM()?`<button data-a="mdel" data-b="${b}" data-m="${id}">Excluir</button>`:"");
+    const acts=(!eg?`<button data-a="mfg" data-b="${b}" data-m="${id}">Esquecer</button>`:x.g&&canR(x.g)?`<button data-a="mrs" data-b="${b}" data-m="${id}">Relembrar</button>`:"")+(isM()?`<button data-a="medit" data-b="${b}" data-m="${id}">✎ Editar memória</button><button data-a="mdel" data-b="${b}" data-m="${id}">Excluir</button>`:"");
     const mp=`${b}|m|${id}|`,rg=!eg&&wasGone(mp);
     return `<div class="npx-mem ${x.k}${gone?" gone":""}" style="--v:${x.v||3}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${mp}"`:""}><h4>${gone?"Uma memória se desfez…":esc(x.t||"Sem título")}</h4><div class="meta">${K3} · sobre ${gone?"???":esc(s.name)} · ${new Date(x.ts).toLocaleDateString("pt-BR")}</div><p>${gone?"▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒":isM()?fade(x.x,x.v||3,id):fade(aiOn(x)?aiCur(x,id).t:x.x,x.v||3,id)}</p>${gone||!isM()?"":aiPanel(x,id,b)}${gone?"":(()=>{const vv=x.v||3,bl=isM()?0:VB[vv],ns=Object.entries(x.ns||{}).sort((a,c)=>a[1].ts-c[1].ts);
       return (x.img?`<img class="npx-mimg" src="${x.img}" style="filter:blur(${bl}px)${bl?" grayscale(.6)":""}" alt="">`:"")
@@ -17208,7 +17208,7 @@ const aiLvl=x=>{const v=x.v||3,age=Math.max(0,(Date.now()-(x.ts||Date.now()))/86
 const aiCase=(src,w)=>src[0]&&src[0]!==src[0].toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
 function aiGen(x,id){
   const L=aiLvl(x),r=rng(id+"|"+(x.ai?.seed||0)),pick=a=>a[r()*a.length|0],pool=subjList({k:"c",i:""}).map(s=>s.name).filter(Boolean),txt=String(x.x||x.t||"");
-  const ss=txt.split(/(?<=[.!?…])\s+/).filter(Boolean);let out=[];
+  const ss=(txt.match(/[^.!?…]+[.!?…]*\s*/g)||[]).map(x=>x.trim()).filter(Boolean);let out=[];
   ss.forEach((se,si)=>{
     if(L>.75&&ss.length>2&&r()<.18)return out.push("[…]");
     se=se.replace(/[\p{L}\d]+/gu,w=>{const lw=w.toLowerCase();
@@ -17248,6 +17248,16 @@ document.addEventListener("change",e=>{const t=e.target;if(!t.closest?.(".npx-ai
   if(a==="aion")update(ref(db,aiP(t)),{on:t.checked}).catch(warn);
   if(a==="aif")update(ref(db,aiP(t)),{f:+t.value}).catch(warn);
   if(a==="aivs")update(ref(db,aiP(t)),{cur:t.value||null}).catch(warn)});
+
+/* Mestre edita título/texto original da memória */
+document.addEventListener("click",e=>{const b=e.target.closest('[data-a="medit"],[data-a="mesv"],[data-a="mecx"]');if(!b||!isM())return;const card=b.closest(".npx-mem");
+  if(b.dataset.a==="medit"){if($(".npx-ai-ed",card))return;const x=(data({k:b.closest(".npx-mem-box").dataset.k,i:b.closest(".npx-mem-box").dataset.i}).m||{})[b.dataset.m]||{};
+    const ed=document.createElement("div");ed.className="npx-ai-ed npx-me";ed.dataset.p=`${b.dataset.b}/memories/${b.dataset.m}`;
+    ed.innerHTML=`<input data-me="t" maxlength="60" placeholder="Título"><textarea data-me="x" rows="5" maxlength="600"></textarea><div class="npx-ai-b"><button class="pri" data-a="mesv">Salvar</button><button data-a="mecx">Cancelar</button></div>`;
+    $('[data-me="t"]',ed).value=x.t||"";$('[data-me="x"]',ed).value=x.x||"";card.querySelector("h4").after(ed);$("textarea",ed).focus();return}
+  const ed=b.closest(".npx-me"),ml=b.closest(".npx-ml");
+  if(b.dataset.a==="mesv"){const t=$('[data-me="t"]',ed).value.trim(),x=$('[data-me="x"]',ed).value.trim();if(!t&&!x)return alert("Escreva um título ou texto.");ed.remove();if(ml)ml._h=null;update(ref(db,ed.dataset.p),{t,x}).then(paintAll).catch(warn)}
+  if(b.dataset.a==="mecx"){ed.remove();if(ml)ml._h=null;paintAll()}});
 function addMem(box){
   const c={k:box.dataset.k,i:box.dataset.i},v=n=>$(`[data-f="${n}"]`,box).value.trim(),s=v("s");
   if(c.k==="n"&&!N[c.i])return alert("Salve o NPC primeiro.");
@@ -17395,7 +17405,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("#npx-prel [data-
   if(a==="prx"&&confirm("Remover esta relação?"))setPRel(n,c,()=>null)});
 document.addEventListener("input",e=>{if(e.target.classList?.contains("npx-prq"))paintPRel()});
 let PAR=0;function paintAll(){if(!PAR)PAR=requestAnimationFrame(()=>{PAR=0;paintNow()})}
-function paintNow(){if(DUST.size)return;sheets().forEach(s=>{paintCat(s);const mb=$(".npx-mem-box",s);if(mb)paintMem(mb)});paintMaster();paintPRel();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
+function paintNow(){if(DUST.size)return;sheets().forEach(s=>{try{paintCat(s)}catch(e){console.error("npx cat",e)}const mb=$(".npx-mem-box",s);if(mb)try{paintMem(mb)}catch(e){console.error("npx mem",e)}});paintMaster();paintPRel();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
 
 /* ── Tempo real ── */
 function sub(path,fn){if(U[path])return;U[path]=onValue(ref(db,path),s=>{fn(s.val()||{});paintAll()},()=>{})}
@@ -17406,7 +17416,7 @@ function ensure(){
   if(isM())sub("settings/npcs",v=>N=v);else sub("settings/npcPub",v=>{PUB=v;mergeN()});sub("settings/npcSeasons",v=>S=v);
   const acc=own();sheets().forEach(s=>{if(!acc.includes(s.id))return;
     sub(`characters/${s.id}/memories`,v=>M[s.id]=v);sub(`characters/${s.id}/forgot`,v=>F[s.id]=v);sub(`characters/${s.id}/relations`,v=>RL[s.id]=v);if(!isM())sub(`characters/${s.id}/npcSeen`,v=>{NS[s.id]=v;mergeN()});inject(s)});
-  injectMaster();injectPRel();const g=ids().map(i=>i+nm(i)).join("|");if(g!==sig){sig=g;paintAll()}runDust()}
+  injectMaster();injectPRel();sig=ids().map(i=>i+nm(i)).join("|");paintAll()}
 new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ensure()})}).observe(document.body,{childList:true,subtree:true});
 setInterval(ensure,1500);
 onAuthStateChanged(auth,u=>{const uid=u?u.uid:null;if(uid!==lastUid){Object.values(U).forEach(f=>{try{f()}catch{}});U={};N={};PUB={};NS={};S={};M={};F={};RL={};sig="";lastUid=uid}if(u)ensure()});
@@ -17515,7 +17525,7 @@ paint(false);
 .npx-ai-t{white-space:pre-wrap;padding:8px 10px;border-left:3px solid #a78bfa;background:rgba(0,0,0,.3);border-radius:6px;font-style:italic;color:#e6defa;overflow-wrap:anywhere}
 .npx-ai-b,.npx-ai-vs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .npx-ai select{max-width:100%}
-.npx-ai-ed{margin-top:8px}.npx-ai-ed textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical}
+.npx-ai-ed{margin-top:8px}.npx-me input{width:100%;box-sizing:border-box;margin-bottom:6px}.npx-ai-ed textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical}
 
 /* ═════ DESEMPENHO: desfoque de fundo é o maior custo de GPU no celular ═════ */
 @media (pointer:coarse),(max-width:820px){
