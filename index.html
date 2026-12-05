@@ -4992,8 +4992,14 @@ function updateStatUI(id, stat, val){
 }
 function updateSimpleUI(id, stat, val){
     const el = document.getElementById(id+'-'+stat); if(!el) return;
-    const ex = getExtraSum(id, stat), tot = Math.max(0, val+ex);
-    el.textContent = tot<10 ? '0'+tot : tot;
+    const ex = getExtraSum(id, stat), tot = val+ex;
+    el.textContent = tot+'%';
+    const box = el.closest('.attr-box');
+    if(box){ let b = box.querySelector('.pct-bar'); if(!b){ b=document.createElement('div'); b.className='pct-bar'; b.innerHTML='<i></i>'; el.after(b); }
+        b.firstChild.style.width = Math.max(0,Math.min(100,tot))+'%'; box.classList.toggle('pct-over', tot>100); box.classList.toggle('pct-neg', tot<0);
+        box.dataset.lvl = tot<=0?'0':tot<25?'1':tot<50?'2':tot<75?'3':'4';
+        if(isMaster && !el.dataset.ed){ el.dataset.ed=1; el.title='Mestre: clique para definir o valor exato (pode ser negativo ou passar de 100)'; el.style.cursor='pointer';
+            el.addEventListener('click', async ()=>{ const c=getC(id), cur=c.stats?.[stat] ?? (CHAR_DEFS[id][stat] ?? 0); const v=prompt(stat.toUpperCase()+' (%) de '+(c.displayName||id)+':', cur); if(v===null||v.trim()==='') return; const n=parseInt(v); if(isNaN(n)) return alert('Digite um número.'); await fbUpdate(id,'stats/'+stat,n); writeLog('STAT', `${stat.toUpperCase()} ${cur}% → ${n}%`, id); }); } }
     if(ex!==0){ const t=document.createElement('span'); t.className='extra-tag'; t.textContent='('+val+(ex>0?' +':' ')+ex+')'; el.appendChild(t); }
 }
 function updateSoulUI(id, val){
@@ -5052,7 +5058,9 @@ window.modStat = async function(id, stat, dir){
 window.modSimple = async function(id, stat, dir){
     const mod = parseInt(document.getElementById('mod-'+id)?.value)||1;
     const c = getC(id); let cur = c.stats?.[stat] !== undefined ? c.stats[stat] : (CHAR_DEFS[id][stat] ?? 0);
-    const newVal = Math.max(0, cur+dir*mod);
+    /* porcentagem: jogador fica entre 0 e 100; o Mestre pode passar de 100 ou ir ao negativo */
+    let newVal = cur+dir*mod;
+    if(!isMaster) newVal = Math.max(0, Math.min(100, newVal));
     await fbUpdate(id, 'stats/'+stat, newVal);
     writeLog('STAT', `${stat.toUpperCase()} ${cur} → ${newVal}`, id);
 };
@@ -10012,7 +10020,7 @@ window.cmdApplyStat = async function(){
             newVal = Math.max(0, Math.min(max, newVal));
         } else if(stat === 'soul'){
             newVal = Math.max(0, Math.min(100, newVal));
-        } else {
+        } else if(!['cp','pd','dp'].includes(stat)){
             newVal = Math.max(0, newVal);
         }
         await fbUpdate(tid, 'stats/'+stat, newVal);
@@ -11009,8 +11017,8 @@ function buildMasterCharCard(id){
         <div class="master-bar-row"><span class="master-bar-label" style="color:#00d4ff;">Alma</span><div class="master-bar-bg"><div class="master-bar-fill" style="width:${soul}%;background:linear-gradient(90deg,#005580,#0099cc,#00d4ff);"></div></div><span class="master-bar-val">${soul}%</span></div>
         ${customBarsHTML}
         <div class="master-stats-row">
-            <span class="master-stat-pill">CP ${cp<10?'0'+cp:cp}</span>
-            <span class="master-stat-pill">PD ${pd<10?'0'+pd:pd}</span>
+            <span class="master-stat-pill">CP ${cp}%</span>
+            <span class="master-stat-pill">PD ${pd}%</span>
             <span class="master-stat-pill">Base HP ${baseHp}</span>
             <span class="master-stat-pill">Base SP ${baseSp}</span>
             <span class="master-stat-pill">${getSkillList().filter(s=>!skillCalc(id,s,c).unknown).length} perícias</span>
@@ -17576,5 +17584,98 @@ var seen=new WeakSet();function scan(){document.querySelectorAll('video').forEac
 scan();setInterval(scan,2000);
 document.addEventListener('visibilitychange',function(){if(document.hidden)document.querySelectorAll('video').forEach(function(v){v.pause()})});
 }catch(e){}})();</script>
+<style id="san-css">
+/* barra de porcentagem dos atributos */
+.attr-box .pct-bar{width:80%;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.attr-box .pct-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a0d0d,#e5383b);transition:width .4s}
+.attr-box.pct-over .pct-bar i{background:linear-gradient(90deg,#c9a227,#fff3b0);box-shadow:0 0 8px #ffd96a}
+.attr-box.pct-neg span{color:#8f4bd6!important}
+/* CAMADA DE SANIDADE */
+#san-layer{position:fixed;inset:0;pointer-events:none;z-index:8500;overflow:hidden;contain:strict}
+#san-layer .san-vig{position:absolute;inset:0;opacity:0;transition:opacity 3s;background:radial-gradient(ellipse at center,transparent 45%,rgba(40,0,0,.55) 80%,rgba(0,0,0,.9))}
+html[data-san="2"] #san-layer .san-vig{opacity:.35}html[data-san="1"] #san-layer .san-vig{opacity:.65}html[data-san="0"] #san-layer .san-vig{opacity:.9;animation:sanPulse 4s ease-in-out infinite}
+@keyframes sanPulse{50%{opacity:.6}}
+.san-w{position:absolute;font-family:'IM Fell English',Georgia,serif;color:#e9dccb;text-shadow:0 0 12px rgba(200,0,0,.8);letter-spacing:.15em;opacity:0;white-space:normal;max-width:60vw;animation:sanW var(--d,5s) ease-in-out forwards;will-change:opacity,transform}
+@keyframes sanW{0%{opacity:0;transform:translate(0,0) scale(.96);filter:blur(4px)}20%{opacity:var(--o,.5);filter:blur(0)}75%{opacity:var(--o,.5)}100%{opacity:0;transform:translate(var(--dx,0),-14px) scale(1.04);filter:blur(5px)}}
+.san-w.g{animation-name:sanW,sanGl;animation-duration:var(--d,5s),.18s;animation-iteration-count:1,8}
+@keyframes sanGl{50%{transform:translate(3px,-1px) skewX(8deg);color:#ff3b3b}}
+.san-s{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;animation:sanS var(--d,.7s) steps(1,end) forwards}
+.san-s img,.san-s svg{max-width:92vw;max-height:92vh;object-fit:contain;filter:contrast(1.4) brightness(.9)}
+@keyframes sanS{0%{opacity:1}12%{opacity:.2}18%{opacity:1}85%{opacity:1}100%{opacity:0}}
+html.san-shake body{animation:sanSh .35s linear}
+@keyframes sanSh{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,4px)}}
+html.perf-min .san-w{filter:none!important}
+/* painel do Mestre */
+#san-master .san-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#san-master textarea{width:100%;box-sizing:border-box;min-height:70px}
+#san-master .san-imgs{display:flex;flex-wrap:wrap;gap:8px}
+#san-master .san-imgs div{position:relative;width:74px;height:74px;border-radius:8px;background:#000 center/cover;border:1px solid rgba(255,255,255,.15)}
+#san-master .san-imgs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;font-size:12px}
+#san-master table{width:100%;border-collapse:collapse;font-size:.8rem}#san-master td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+</style>
+<script type="module" id="sanidade">
+/* SANIDADE (CP = Pontos de Consciência): quanto menor o CP do jogador, mais palavras e sustos aparecem.
+   Mestre configura em settings/sanity = {on, auto, words, imgs:{id:dataURL}, push:{charId:{ts,img,word}}} */
+import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import{getDatabase,ref,onValue,set,update}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+const auth=getAuth(),db=getDatabase(),MASTER="mestre@parpg.com",R=document.documentElement;
+const isM=()=>(auth.currentUser?.email||"").toLowerCase()===MASTER;
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AUTO_W=["olhe para trás","não está sozinho","eles sabem","acorde","isso não é real","quem é você?","volte","está mais perto","não confie","você esqueceu","ouviu isso?","sangue","fique quieto","ele está aqui","não pisque","tarde demais","conte de novo","a porta","eu vejo você","respire","por que você mentiu?","não era assim","de novo não","conhecimento cobra seu preço"];
+/* imagens automáticas desenhadas em SVG (nada baixado) */
+const AUTO_I=[
+`<svg viewBox="0 0 400 200"><rect width="400" height="200"/><g fill="#f4efe6"><ellipse cx="130" cy="100" rx="40" ry="14"/><ellipse cx="270" cy="100" rx="40" ry="14"/></g><g fill="#100"><circle cx="130" cy="100" r="9"/><circle cx="270" cy="100" r="9"/></g><g fill="#b00"><circle cx="130" cy="100" r="3"/><circle cx="270" cy="100" r="3"/></g></svg>`,
+`<svg viewBox="0 0 300 400"><rect width="300" height="400"/><ellipse cx="150" cy="190" rx="90" ry="125" fill="#d9d2c4"/><ellipse cx="112" cy="170" rx="24" ry="34" fill="#000"/><ellipse cx="188" cy="170" rx="24" ry="34" fill="#000"/><path d="M95 270 Q150 330 205 270 Q150 300 95 270" fill="#000"/><path d="M95 270 Q150 330 205 270" stroke="#600" stroke-width="3" fill="none"/></svg>`,
+`<svg viewBox="0 0 300 400"><rect width="300" height="400"/><path d="M150 380 L150 230 M150 230 L95 60 M150 230 L125 40 M150 230 L160 30 M150 230 L195 45 M150 230 L235 110" stroke="#cfc6b6" stroke-width="16" stroke-linecap="round"/><path d="M150 380 L150 230" stroke="#cfc6b6" stroke-width="60" stroke-linecap="round"/></svg>`,
+`<svg viewBox="0 0 400 300"><rect width="400" height="300"/><text x="200" y="170" text-anchor="middle" font-family="Georgia,serif" font-size="70" fill="#a00" letter-spacing="8">ACORDE</text></svg>`];
+let CFG={},LV=4,T1=0,T2=0,lastPush=0,un=null;
+const layer=()=>{let l=$("#san-layer");if(!l){l=document.createElement("div");l.id="san-layer";l.innerHTML='<div class="san-vig"></div>';document.body.appendChild(l)}return l};
+const me=()=>isM()?null:window.dcMyChar?.();
+const cpOf=id=>{const t=$(`#${id}-cp`)?.firstChild?.textContent||"";const n=parseInt(t);return isNaN(n)?100:n};
+const words=()=>{const w=(CFG.words||"").split("\n").map(x=>x.trim()).filter(Boolean);return CFG.auto===false?(w.length?w:AUTO_W):w.concat(AUTO_W)};
+const imgs=()=>{const m=Object.values(CFG.imgs||{});return CFG.auto===false&&m.length?m.map(u=>({u})):m.map(u=>({u})).concat(CFG.auto===false?[]:AUTO_I.map(s=>({s})))};
+const rnd=a=>a[Math.random()*a.length|0];
+function word(txt){const l=layer();if(l.childElementCount>8)return;const w=document.createElement("div");w.className="san-w"+(LV<=2&&Math.random()<.4?" g":"");w.textContent=txt||rnd(words());
+  const big=LV<=1&&Math.random()<.3;w.style.cssText=`left:${4+Math.random()*44}%;top:${8+Math.random()*80}%;font-size:${big?2.6:1+Math.random()*.8}rem;--o:${LV===0?.85:LV===1?.7:.45};--d:${4+Math.random()*3}s;--dx:${(Math.random()-.5)*40}px`;
+  l.appendChild(w);setTimeout(()=>w.remove(),8000)}
+function scare(it){const l=layer();if(l.querySelector(".san-s"))return;it=it||rnd(imgs());if(!it)return;const s=document.createElement("div");s.className="san-s";s.style.setProperty("--d",(.5+Math.random()*.5)+"s");
+  if(it.u){const im=new Image();im.src=it.u;s.appendChild(im)}else s.innerHTML=it.s;l.appendChild(s);
+  if(!matchMedia("(prefers-reduced-motion:reduce)").matches){R.classList.add("san-shake");setTimeout(()=>R.classList.remove("san-shake"),400)}
+  try{navigator.vibrate?.(120)}catch{}setTimeout(()=>s.remove(),1100)}
+/* agenda: intervalos dependem do nível; nada roda continuamente */
+const WI={3:[30,55],2:[12,25],1:[6,13],0:[3,7]},SI={1:[70,140],0:[30,70]};
+const wait=([a,b])=>(a+Math.random()*(b-a))*1000;
+function schedule(){clearTimeout(T1);clearTimeout(T2);if(CFG.on===false||LV>=4)return;
+  if(WI[LV])T1=setTimeout(function f(){if(!document.hidden)word();T1=setTimeout(f,wait(WI[LV]))},wait(WI[LV])*.4);
+  if(SI[LV])T2=setTimeout(function g(){if(!document.hidden)scare();T2=setTimeout(g,wait(SI[LV]))},wait(SI[LV]))}
+function check(){const id=me();let lv=4;if(id&&CFG.on!==false){const cp=cpOf(id);lv=cp<=0?0:cp<25?1:cp<50?2:cp<75?3:4}
+  if(lv!==LV){const worse=lv<LV||LV<0;LV=lv;if(lv<4)R.dataset.san=lv;else delete R.dataset.san;layer();schedule();if(worse&&lv<=2)setTimeout(()=>word(),800)}}
+addEventListener("pa-char",()=>setTimeout(check,50));setInterval(check,3000);
+/* ── painel do Mestre ── */
+function shrink(file,cb){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,720/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.78))};im.src=fr.result};fr.readAsDataURL(file)}
+const chars=()=>[...document.querySelectorAll("#char-slots .tab-content")].filter(s=>s.id).map(s=>({id:s.id,n:s.querySelector(".char-header h2")?.textContent||s.id}));
+function panel(){const m=$("#master");if(!isM()||!m||!m.querySelector(".master-section"))return;let b=$("#san-master");
+  if(!b){b=document.createElement("div");b.id="san-master";b.className="dcmesa npx";const an=$("#npx-prel")||$("#npx-master");an?an.after(b):m.appendChild(b)}
+  const ta=b.querySelector("textarea");if(ta&&document.activeElement===ta)return;
+  const cs=chars(),im=Object.entries(CFG.imgs||{});
+  b.innerHTML=`<h3>Sanidade (CP)</h3><p class="sub">Quanto menor o CP do jogador, mais palavras surgem na tela e mais sustos aparecem. Abaixo de 75%: sussurros raros · abaixo de 50%: frequentes e distorcidos · abaixo de 25%: sustos com imagem · 0% ou menos: constante.</p>
+  <div class="san-row"><label><input type="checkbox" data-s="on"${CFG.on!==false?" checked":""}> Efeitos ligados</label><label><input type="checkbox" data-s="auto"${CFG.auto!==false?" checked":""}> Usar também palavras e imagens automáticas</label></div>
+  <label>Suas palavras (uma por linha)<textarea data-s="words" placeholder="ex.: o farol ainda brilha&#10;ela nunca voltou">${esc(CFG.words||"")}</textarea></label><div class="san-row"><button data-s="savew">Salvar palavras</button></div>
+  <div>Suas imagens de susto:</div><div class="san-imgs">${im.map(([k,u])=>`<div style="background-image:url('${u}')"><button data-s="idel" data-k="${k}" title="Remover">✕</button></div>`).join("")||'<small style="opacity:.6">Nenhuma — só as automáticas.</small>'}</div>
+  <div class="san-row"><button data-s="iadd">+ Adicionar imagem</button></div>
+  <table>${cs.map(c=>{const v=cpOf(c.id);return `<tr><td>${esc(c.n)}</td><td>CP ${v}%</td><td><button data-s="pw" data-c="${c.id}">Enviar palavra</button> <button data-s="ps" data-c="${c.id}">Enviar susto</button></td></tr>`}).join("")}</table>`}
+document.addEventListener("click",e=>{const b=e.target.closest("#san-master [data-s]");if(!b||!isM())return;const a=b.dataset.s,w=e=>alert("Sem permissão (regras do Firebase).");
+  if(a==="savew")update(ref(db,"settings/sanity"),{words:$('#san-master [data-s="words"]').value.slice(0,4000)}).then(()=>b.textContent="✓ Salvo").catch(w);
+  if(a==="iadd"){const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=()=>{if(i.files[0])shrink(i.files[0],u=>set(ref(db,"settings/sanity/imgs/i"+Date.now().toString(36)),u).catch(w))};i.click()}
+  if(a==="idel"&&confirm("Remover esta imagem?"))set(ref(db,"settings/sanity/imgs/"+b.dataset.k),null).catch(w);
+  if(a==="pw"){const t=(prompt("Palavra/frase que vai aparecer na tela do jogador:")||"").trim().slice(0,80);if(t)set(ref(db,"settings/sanity/push/"+b.dataset.c),{ts:Date.now(),word:t}).catch(w)}
+  if(a==="ps"){const ks=Object.keys(CFG.imgs||{});const k=ks.length&&confirm("OK = uma das suas imagens (aleatória) · Cancelar = imagem automática")?ks[Math.random()*ks.length|0]:"";set(ref(db,"settings/sanity/push/"+b.dataset.c),{ts:Date.now(),img:k||"auto"}).catch(w)}});
+document.addEventListener("change",e=>{const t=e.target.closest?.("#san-master [data-s]");if(!t||!isM()||t.type!=="checkbox")return;update(ref(db,"settings/sanity"),{[t.dataset.s]:t.checked}).catch(()=>alert("Sem permissão."))});
+onAuthStateChanged(auth,u=>{if(un){un();un=null}if(!u){CFG={};LV=4;delete R.dataset.san;schedule();return}
+  un=onValue(ref(db,"settings/sanity"),s=>{CFG=s.val()||{};LV=-1;check();panel();
+    const id=me(),p=id&&CFG.push?.[id];if(p&&p.ts>lastPush&&Date.now()-p.ts<20000){lastPush=p.ts;if(p.word)word(p.word);else scare(p.img&&p.img!=="auto"&&CFG.imgs?.[p.img]?{u:CFG.imgs[p.img]}:{s:rnd(AUTO_I)})}else if(p)lastPush=Math.max(lastPush,p.ts)},()=>{})});
+setInterval(()=>{if(isM())panel()},4000);
+</script>
 </body>
 </html>
