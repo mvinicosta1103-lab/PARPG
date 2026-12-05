@@ -30,16 +30,19 @@
   /* Observers no body inteiro: primeira chamada imediata, rajadas agrupadas */
   var NMO=window.MutationObserver;
   if(NMO&&!NMO.__perf){
+    var FXR=/-overlay$/,FXS='[id$="-overlay"],.npx-glowfx,#pa-hud,[data-fx]';
     var PMO=function(cb){
       var q=[],t=0,heavy=false,self=this,o=new NMO(function(recs){
         if(!heavy){cb.call(self,recs,self);return}
+        recs=[].filter.call(recs,function(r){var g=r.target;return !(g&&g.nodeType===1&&(FXR.test(g.id||'')||(g.closest&&g.closest(FXS))))});
+        if(!recs.length)return;
         if(t){for(var i=0;i<recs.length;i++)q.push(recs[i]);return}
         cb.call(self,recs,self);
         t=setTimeout(function flush(){
           t=0;if(!q.length)return;
           var r=q;q=[];cb.call(self,r,self);
-          t=setTimeout(flush,window.__PERF_LITE?220:120);
-        },window.__PERF_LITE?220:120);
+          t=setTimeout(flush,window.__PERF_LITE?300:160);
+        },window.__PERF_LITE?300:160);
       });
       this.observe=function(target,opts){
         heavy=(target===document.body||target===document.documentElement)&&!!(opts&&opts.subtree);
@@ -4929,7 +4932,10 @@ function getCustomBars(id){
     return Array.isArray(c.customBars) ? c.customBars : [];
 }
 
-function renderChar(id){
+/* vários eventos seguidos do Firebase viram UM redesenho por quadro */
+const __rcQ=new Set();let __rcR=0;
+function renderChar(id){__rcQ.add(id);if(!__rcR)__rcR=requestAnimationFrame(()=>{__rcR=0;const l=[...__rcQ];__rcQ.clear();l.forEach(x=>{try{renderCharNow(x)}catch(e){console.error(e)}})})}
+function renderCharNow(id){
     const c = charData[id]; if(!c) return;
     const nameEl = document.getElementById(id+'-name');
     if(nameEl && c.displayName) nameEl.textContent = c.displayName;
@@ -6997,7 +7003,9 @@ function loadCapacities(id, c){
     const caps = getMergedCaps(id, c);
     const wrap = document.getElementById(id+'-capacities-grid'); if(!wrap) return;
     const extra = document.getElementById(id+'-capacities-extra');
-    wrap.innerHTML = `<img src="${CAP_HEX_IMG}" alt="Capacidades" draggable="false">`;
+    /* reaproveita a imagem do hexágono (600 KB) em vez de decodificar de novo a cada atualização */
+    const hexImg = wrap.querySelector(':scope>img') || Object.assign(document.createElement('img'),{src:CAP_HEX_IMG,alt:'Capacidades',draggable:false,decoding:'async'});
+    wrap.replaceChildren(hexImg);
     if(extra) extra.innerHTML = '';
     let total = 0;
     caps.forEach((cap,i)=>{
@@ -7040,13 +7048,17 @@ function loadGallery(id, c){
     const gal=c?.gallery||{images:[],mainImageId:null};
     paRenderSlots(id,c);
     const container=document.getElementById(id+'-gallery-container'); if(!container) return;
+    /* só recria fotos/vídeos se a galeria realmente mudou (antes: a cada clique em HP, recriava tudo) */
+    let gsig='';try{gsig=JSON.stringify(gal,(k,v)=>k==='data'&&typeof v==='string'?v.length+':'+v.slice(-24):v)+JSON.stringify(paVisMap(id))+JSON.stringify(PA_CUSTOM[id]||[])+isMaster}catch(e){gsig=Math.random()+''}
+    if(container._gsig===gsig&&container.children.length)return;container._gsig=gsig;
+    container.querySelectorAll('video').forEach(v=>{try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});
     container.innerHTML='';
     if(!gal.images||!gal.images.length){container.innerHTML='<div class="empty-gallery">Nenhuma foto adicionada.</div>';return;}
     gal.images.forEach((img,i)=>{
         if(paImgSecret(id,gal,img.id)) return;
         const isMain=img.id===gal.mainImageId, isHurt=img.id===gal.hurtImageId;
         const div=document.createElement('div'); div.className='gallery-item'+(isMain?' selected':'')+(isHurt?' selected-hurt':''); div.style.animationDelay=i*0.06+'s';
-        div.innerHTML=`${isVidSrc(img.data)?`<video src="${img.data}" class="gallery-image" muted loop autoplay playsinline></video>`:`<img src="${img.data}" alt="${img.filename}" class="gallery-image">`}<div class="gallery-overlay"><select class="pa-state-sel" onchange="paPick('${id}','${img.id}',this)"><option value="">Usar como estado…</option>${paKeyOpts(id,gal)}</select><button class="gallery-btn remove" onclick="removeImg('${id}','${img.id}')">Remover</button></div><div class="pa-badges">${paBadges(id,gal,img.id)}</div><div class="image-info">${fmtSize(img.size)}</div>`;
+        div.innerHTML=`${isVidSrc(img.data)?`<video src="${img.data}" class="gallery-image" muted loop autoplay playsinline preload="metadata"></video>`:`<img src="${img.data}" alt="${img.filename}" class="gallery-image">`}<div class="gallery-overlay"><select class="pa-state-sel" onchange="paPick('${id}','${img.id}',this)"><option value="">Usar como estado…</option>${paKeyOpts(id,gal)}</select><button class="gallery-btn remove" onclick="removeImg('${id}','${img.id}')">Remover</button></div><div class="pa-badges">${paBadges(id,gal,img.id)}</div><div class="image-info">${fmtSize(img.size)}</div>`;
         container.appendChild(div);
     });
 }
@@ -16845,7 +16857,7 @@ function tick(){
   h+='<span class="h" style="--c:var('+c+')">'+n+' <em>'+clean(v.textContent)+'</em><i><b style="--w:'+(b&&b.style.width||'0')+'"></b></i></span>'}
  if(hud.dataset.h!==h){hud.innerHTML=h;hud.dataset.h=h}
  hud.classList.toggle('on',!!h)}
-addEventListener('scroll',tick,{passive:true});setInterval(tick,700);
+let hudR=0;addEventListener('scroll',()=>{if(!hudR)hudR=requestAnimationFrame(()=>{hudR=0;tick()})},{passive:true});setInterval(tick,700);
 })();
 </script>
 <style id="pa-layer4">
@@ -17095,6 +17107,8 @@ const isM=()=>(auth.currentUser?.email||"").toLowerCase()===MASTER;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sheets=()=>$$("#char-slots .tab-content").filter(s=>s.id),ids=()=>sheets().map(s=>s.id);
+/* só toca no DOM se o HTML mudou (evita relayout e perda de foco a cada atualização do Firebase) */
+const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};
 const nm=id=>$(`#${id} .char-header h2`)?.textContent||id;
 const me=()=>isM()?null:window.dcMyChar?.();
 const own=()=>isM()?ids():ids().filter(i=>$("#btn-"+i)?.style.display==="block");
@@ -17165,22 +17179,75 @@ function paintMem(box){
   const o=subjList(c).map(s=>`<option value="${s.key}">${esc(s.name)}</option>`).join("");
   if(sel.dataset.sig!==o){const v=sel.value;sel.innerHTML=o;sel.dataset.sig=o;if(v)sel.value=v}
   const ent=Object.entries(m).sort((a,b)=>b[1].ts-a[1].ts),ks=[...new Set(ent.map(([,x])=>x.s))],canR=g=>isM()||g.by!=="gm";
-  $(".npx-strip",box).innerHTML=ks.map(k=>{const g=f[k],sn=ent.find(([,x])=>x.s===k)[1].sn,s=subj(k,sn),dk=`${b}|f|${k}|${g?.ts}`,dd=g&&!seen(dk),gone=g&&!dd;
+  setH($(".npx-strip",box),ks.map(k=>{const g=f[k],sn=ent.find(([,x])=>x.s===k)[1].sn,s=subj(k,sn),dk=`${b}|f|${k}|${g?.ts}`,dd=g&&!seen(dk),gone=g&&!dd;
     const gp=`${b}|f|${k}|`,rg=!g&&wasGone(gp);
-    return `<div class="npx-chip${gone?" gone":""}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${gp}"`:""}><i>${gone?"?":ini(s.name)}</i><span>${gone?"???":esc(s.name)}</span>${g?(canR(g)?`<button data-a="frg" data-b="${b}" data-s="${k}">Relembrar</button>`:""):`<button data-a="fgt" data-b="${b}" data-s="${k}" data-n="${esc(s.name)}">Esquecer</button>`}</div>`}).join("");
-  $(".npx-ml",box).innerHTML=ent.map(([id,x])=>{const eg=x.g||f[x.s],dk=eg&&`${b}|m|${id}|${eg.ts}`,dd=eg&&!seen(dk),gone=eg&&!dd,s=subj(x.s,x.sn),K3={boa:"☀ Boa",ruim:"☾ Ruim",mista:"◐ Agridoce"}[x.k]||"";
+    return `<div class="npx-chip${gone?" gone":""}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${gp}"`:""}><i>${gone?"?":ini(s.name)}</i><span>${gone?"???":esc(s.name)}</span>${g?(canR(g)?`<button data-a="frg" data-b="${b}" data-s="${k}">Relembrar</button>`:""):`<button data-a="fgt" data-b="${b}" data-s="${k}" data-n="${esc(s.name)}">Esquecer</button>`}</div>`}).join(""));
+  if($(".npx-ai-ed",box))return; /* Mestre editando texto da IA: não redesenha por baixo dele */
+  setH($(".npx-ml",box),ent.map(([id,x])=>{const eg=x.g||f[x.s],dk=eg&&`${b}|m|${id}|${eg.ts}`,dd=eg&&!seen(dk),gone=eg&&!dd,s=subj(x.s,x.sn),K3={boa:"☀ Boa",ruim:"☾ Ruim",mista:"◐ Agridoce"}[x.k]||"";
     const acts=(!eg?`<button data-a="mfg" data-b="${b}" data-m="${id}">Esquecer</button>`:x.g&&canR(x.g)?`<button data-a="mrs" data-b="${b}" data-m="${id}">Relembrar</button>`:"")+(isM()?`<button data-a="mdel" data-b="${b}" data-m="${id}">Excluir</button>`:"");
     const mp=`${b}|m|${id}|`,rg=!eg&&wasGone(mp);
-    return `<div class="npx-mem ${x.k}${gone?" gone":""}" style="--v:${x.v||3}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${mp}"`:""}><h4>${gone?"Uma memória se desfez…":esc(x.t||"Sem título")}</h4><div class="meta">${K3} · sobre ${gone?"???":esc(s.name)} · ${new Date(x.ts).toLocaleDateString("pt-BR")}</div><p>${gone?"▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒":fade(x.x,x.v||3,id)}</p>${gone?"":(()=>{const vv=x.v||3,bl=isM()?0:VB[vv],ns=Object.entries(x.ns||{}).sort((a,c)=>a[1].ts-c[1].ts);
+    return `<div class="npx-mem ${x.k}${gone?" gone":""}" style="--v:${x.v||3}"${dd?` data-dust="${dk}"`:""}${rg?` data-glow="${mp}"`:""}><h4>${gone?"Uma memória se desfez…":esc(x.t||"Sem título")}</h4><div class="meta">${K3} · sobre ${gone?"???":esc(s.name)} · ${new Date(x.ts).toLocaleDateString("pt-BR")}</div><p>${gone?"▒▒▒▒ ▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒":isM()?fade(x.x,x.v||3,id):fade(aiOn(x)?aiCur(x,id).t:x.x,x.v||3,id)}</p>${gone||!isM()?"":aiPanel(x,id,b)}${gone?"":(()=>{const vv=x.v||3,bl=isM()?0:VB[vv],ns=Object.entries(x.ns||{}).sort((a,c)=>a[1].ts-c[1].ts);
       return (x.img?`<img class="npx-mimg" src="${x.img}" style="filter:blur(${bl}px)${bl?" grayscale(.6)":""}" alt="">`:"")
       +(ns.length?(vv<=1&&!isM()?`<div class="npx-mn lost">As notas se apagaram…</div>`:ns.map(([nk,n])=>`<div class="npx-mn">✎ ${fade(n.t,vv,id+nk)}${isM()||!x.g?`<button data-a="mndel" data-b="${b}" data-m="${id}" data-nk="${nk}" title="Apagar nota">✕</button>`:""}</div>`).join("")):"")
       +`<div class="npx-vv">Vividez ${vv} · ${VL[vv]}${isM()?' <i>(Mestre vê tudo)</i>':""}</div>`
-      +`<button data-a="mnadd" data-b="${b}" data-m="${id}">+ Nota</button><button data-a="mimg" data-b="${b}" data-m="${id}">${x.img?"Trocar imagem":"+ Imagem"}</button>${x.img?`<button data-a="mimrm" data-b="${b}" data-m="${id}">Tirar imagem</button>`:""}${isM()?`<select data-a="mvv" data-b="${b}" data-m="${id}" title="Mudar vividez">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===vv?" selected":""}>Vividez ${n}</option>`).join("")}</select>`:""}`})()}${acts}</div>`}).join("")||'<div class="npx-empty">Nenhuma memória guardada ainda.</div>';
+      +`<button data-a="mnadd" data-b="${b}" data-m="${id}">+ Nota</button><button data-a="mimg" data-b="${b}" data-m="${id}">${x.img?"Trocar imagem":"+ Imagem"}</button>${x.img?`<button data-a="mimrm" data-b="${b}" data-m="${id}">Tirar imagem</button>`:""}${isM()?`<select data-a="mvv" data-b="${b}" data-m="${id}" title="Mudar vividez">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===vv?" selected":""}>Vividez ${n}</option>`).join("")}</select>`:""}`})()}${acts}</div>`}).join("")||'<div class="npx-empty">Nenhuma memória guardada ainda.</div>');
 }
 /* ── Vividez: quanto menor, mais a memória se apaga (palavras somem, imagem embaça, notas desaparecem). O Mestre vê tudo. ── */
 const VL=["","Quase perdida","Turva","Clara","Nítida","Vívida"],VH=[0,.75,.5,.28,.1,0],VB=[0,14,8,4,1.2,0];
 const hsh=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296};
 const fade=(t,v,seed)=>{t=String(t||"");const f=isM()?0:VH[v]||0;if(!f)return esc(t);let i=0;return t.split(/(\s+)/).map(w=>/\S/.test(w)&&hsh(seed+"|"+(i++))<f?`<span class="npx-fz">${"▒".repeat(Math.min(w.length,8))}</span>`:esc(w)).join("")};
+/* ── IA DA MEMÓRIA: com o tempo e a vividez baixa, a memória se distorce — detalhes trocados, lembranças falsas e dúvidas.
+      O Mestre liga/desliga por memória, ajusta a força, edita o texto, escreve versões novas e alterna entre elas.
+      Dados: …/memories/{id}/ai = {on, f, seed, cur, vs:{vid:{t,ts,src}}} ── */
+const AIF={.5:"Leve",1:"Média",1.6:"Forte"};
+const rng=seed=>{let a=Math.floor(hsh(String(seed))*4294967296)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const AISW={noite:["madrugada","tarde"],dia:["noite","tarde"],manhã:["tarde","noite"],tarde:["manhã","noite"],madrugada:["noite","manhã"],chuva:["neblina","garoa"],sol:["chuva","neblina"],neve:["cinzas","chuva"],vermelho:["preto","escuro"],vermelha:["preta","escura"],azul:["verde","cinza"],azuis:["verdes","cinzentos"],verde:["azul","cinza"],preto:["vermelho","cinza"],preta:["vermelha","cinza"],branco:["cinza","amarelado"],branca:["cinza","amarelada"],sorriu:["chorou","hesitou"],riu:["gritou","sussurrou"],chorou:["riu","ficou em silêncio"],disse:["sussurrou","gritou"],gritou:["sussurrou","disse"],abraçou:["empurrou","segurou"],casa:["igreja","escola"],igreja:["casa","escola"],porta:["janela","escada"],janela:["porta","espelho"],sangue:["ferrugem","lama"],faca:["chave","tesoura"],arma:["lanterna","chave"],ele:["ela"],ela:["ele"],amigo:["estranho","irmão"],amiga:["estranha","irmã"],sempre:["nunca","às vezes"],nunca:["sempre","quase nunca"],frio:["calor","abafado"],quente:["gelado","frio"],silêncio:["música","barulho"],grande:["pequeno","enorme"],pequeno:["enorme","grande"],primeira:["última","segunda"],última:["primeira","segunda"],ontem:["semana passada","há muito tempo"],cedo:["tarde","de madrugada"],velho:["jovem","novo"],jovem:["velho","criança"],correu:["andou","fugiu"],fugiu:["ficou","correu"],medo:["raiva","alívio"],feliz:["triste","nervoso"],triste:["feliz","assustado"]};
+const AIDB=[" — ou foi diferente?"," Será?"," …não tenho certeza."," (ou era outra pessoa?)"," Foi mesmo assim?"," Acho que sim… acho."," Ou estou misturando as coisas?"," Não lembro direito a ordem."];
+const AIFK=["Lembro de alguém rindo ao fundo.","Havia um cheiro de ferrugem no ar.","Tinha um cachorro latindo, eu acho.","{N} estava lá também, não estava?","Alguém chamou meu nome, mas não havia ninguém.","As luzes piscaram três vezes.","Eu estava descalço.","Choveu a noite toda depois disso.","Havia um símbolo desenhado na parede.","Eu prometi algo naquela hora. Não lembro o quê.","Tinha uma música tocando, bem baixinho.","{N} me olhou como se soubesse de algo.","O relógio estava parado.","Eu tinha certeza de que já tinha estado ali antes."];
+const aiLvl=x=>{const v=x.v||3,age=Math.max(0,(Date.now()-(x.ts||Date.now()))/864e5);return Math.min(1,((5-v)*.17+Math.min(age/90,1)*.4+.12)*(x.ai?.f||1))};
+const aiCase=(src,w)=>src[0]&&src[0]!==src[0].toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
+function aiGen(x,id){
+  const L=aiLvl(x),r=rng(id+"|"+(x.ai?.seed||0)),pick=a=>a[r()*a.length|0],pool=subjList({k:"c",i:""}).map(s=>s.name).filter(Boolean),txt=String(x.x||x.t||"");
+  const ss=txt.split(/(?<=[.!?…])\s+/).filter(Boolean);let out=[];
+  ss.forEach((se,si)=>{
+    if(L>.75&&ss.length>2&&r()<.18)return out.push("[…]");
+    se=se.replace(/[\p{L}\d]+/gu,w=>{const lw=w.toLowerCase();
+      if(/^\d+$/.test(w)&&r()<L*.6)return String(Math.max(1,+w+(r()<.5?-1:1)*(1+(r()*3|0))));
+      if(AISW[lw]&&r()<L*.45)return aiCase(w,pick(AISW[lw]));
+      if(w.length>4&&L>.6&&r()<(L-.6)*.25)return "…?";return w});
+    out.push(se);
+    if(r()<L*.48)out[out.length-1]+=pick(AIDB);
+    if(r()<L*.36)out.push(pick(AIFK).replace("{N}",pool.length?pick(pool):"Alguém"));
+  });
+  if(!out.length)out=[pick(AIFK).replace("{N}","Alguém")];
+  if(L>.5&&r()<L*.5)out.push(pick(["Ou será que eu inventei parte disso?","Quanto mais eu penso, menos tenho certeza.","Às vezes acho que lembro de coisas que nunca aconteceram."]));
+  return out.join(" ").replace(/\s+([,.!?])/g,"$1")}
+const aiOn=x=>!!x.ai?.on;
+const aiCur=(x,id)=>{const v=x.ai?.cur&&x.ai.vs?.[x.ai.cur];return v?{t:v.t,src:x.ai.cur}:{t:aiGen(x,id),src:""}};
+function aiPanel(x,id,b){const a=x.ai||{},on=!!a.on,c=aiCur(x,id),vs=Object.entries(a.vs||{}).sort((p,q)=>p[1].ts-q[1].ts),d=`data-b="${b}" data-m="${id}"`;
+  return `<div class="npx-ai${on?" on":""}" ${d}><div class="npx-ai-h"><b>🧠 IA da memória</b><label class="npx-ai-tg"><input type="checkbox" data-a="aion" ${d}${on?" checked":""}><span>${on?"Ativa":"Desligada"}</span></label>${on?`<select data-a="aif" ${d} title="Força da distorção">${Object.entries(AIF).map(([k,n])=>`<option value="${k}"${+k===(a.f||1)?" selected":""}>${n}</option>`).join("")}</select>`:""}</div>`
+  +(on?`<div class="npx-ai-l">O texto acima é o <b>original</b> (só você vê). O jogador vê ${c.src?`a <b>versão ${vs.findIndex(v=>v[0]===c.src)+1}</b> escrita por você`:`o texto <b>automático</b> · distorção ${Math.round(aiLvl(x)*100)}%`}:</div><div class="npx-ai-t">${esc(c.t)}</div>
+<div class="npx-ai-b"><button data-a="aied" ${d}>✎ Editar este texto</button><button data-a="ainew" ${d}>✚ Escrever outra versão</button><button data-a="aigen" ${d}>↻ Regenerar automático</button>${c.src?`<button data-a="aiauto" ${d}>⟲ Usar automático</button>`:""}</div>
+${vs.length?`<div class="npx-ai-vs">Mostrar ao jogador: <select data-a="aivs" ${d}><option value="">Automático</option>${vs.map(([k,v],i)=>`<option value="${k}"${k===c.src?" selected":""}>Versão ${i+1} · ${v.src==="new"?"nova":"editada"} · ${new Date(v.ts).toLocaleDateString("pt-BR")}</option>`).join("")}</select>${c.src?`<button data-a="aivdel" ${d}>Apagar esta versão</button>`:""}</div>`:""}`
+  :`<div class="npx-ai-l">Ligue para a memória do jogador começar a se distorcer: detalhes trocados, lembranças falsas e dúvidas (?). Quanto menor a vividez e mais antiga a memória, mais ela muda.</div>`)+`</div>`}
+function aiEditor(btn,blank){const pn=btn.closest(".npx-ai");if(!pn||$(".npx-ai-ed",pn))return;const cur=$(".npx-ai-t",pn)?.textContent||"",ed=document.createElement("div");ed.className="npx-ai-ed";
+  ed.innerHTML=`<textarea rows="5" maxlength="900" placeholder="Escreva como o jogador vai lembrar desta memória…"></textarea><div class="npx-ai-b"><button class="pri" data-a="aisv">Salvar como nova versão</button>${!blank&&pn.querySelector('[data-a="aivs"]')?.value?`<button data-a="aisvr">Substituir a versão atual</button>`:""}<button data-a="aicx">Cancelar</button></div>`;
+  $("textarea",ed).value=blank?"":cur;ed.dataset.src=blank?"new":"edit";pn.appendChild(ed);$("textarea",ed).focus()}
+const aiP=el=>{const pn=el.closest(".npx-ai");return `${pn.dataset.b}/memories/${pn.dataset.m}/ai`};
+const aiRepaint=el=>{const ml=el.closest(".npx-ml");if(ml)ml._h=null;paintAll()};
+document.addEventListener("click",e=>{const b=e.target.closest(".npx-ai [data-a]");if(!b||!isM())return;const a=b.dataset.a;
+  if(a==="aied")aiEditor(b,false);if(a==="ainew")aiEditor(b,true);
+  if(a==="aicx"){const pn=b.closest(".npx-ai");b.closest(".npx-ai-ed").remove();aiRepaint(pn)}
+  if(a==="aisv"||a==="aisvr"){const ed=b.closest(".npx-ai-ed"),pn=b.closest(".npx-ai"),t=$("textarea",ed).value.trim(),P=aiP(pn);if(!t)return alert("Escreva o texto.");
+    const cur=$('[data-a="aivs"]',pn)?.value,vid=a==="aisvr"&&cur?cur:"v"+Date.now().toString(36);
+    const up={[`vs/${vid}`]:{t:t.slice(0,900),ts:Date.now(),src:a==="aisvr"?"edit":ed.dataset.src},cur:vid};ed.remove();update(ref(db,P),up).then(()=>aiRepaint(pn)).catch(warn)}
+  if(a==="aigen")update(ref(db,aiP(b)),{seed:Date.now()%1e9,cur:null}).catch(warn);
+  if(a==="aiauto")update(ref(db,aiP(b)),{cur:null}).catch(warn);
+  if(a==="aivdel"){const pn=b.closest(".npx-ai"),v=$('[data-a="aivs"]',pn)?.value;if(v&&confirm("Apagar esta versão?"))update(ref(db,aiP(pn)),{[`vs/${v}`]:null,cur:null}).catch(warn)}});
+document.addEventListener("change",e=>{const t=e.target;if(!t.closest?.(".npx-ai")||!isM())return;const a=t.dataset.a;
+  if(a==="aion")update(ref(db,aiP(t)),{on:t.checked}).catch(warn);
+  if(a==="aif")update(ref(db,aiP(t)),{f:+t.value}).catch(warn);
+  if(a==="aivs")update(ref(db,aiP(t)),{cur:t.value||null}).catch(warn)});
 function addMem(box){
   const c={k:box.dataset.k,i:box.dataset.i},v=n=>$(`[data-f="${n}"]`,box).value.trim(),s=v("s");
   if(c.k==="n"&&!N[c.i])return alert("Salve o NPC primeiro.");
@@ -17193,7 +17260,7 @@ function card(id,n,gone){const hid=isM()&&!n.vis;
 function paintCat(sh){
   const d=$(".npx-cat",sh);if(!d)return;const q=$(".npx-q",d).value.toLowerCase(),f=$(".npx-st",d).value,m=me(),fg=F[m]||{};
   const l=Object.entries(N).filter(([id])=>isM()||PUB[id]||NS[sh.id]?.[id]).filter(([,n])=>(!q||(n.name||"").toLowerCase().includes(q)||(n.personality||"").toLowerCase().includes(q))&&(!f||(f==="o"?!["Vivo","Morto"].includes(n.state):n.state===f)));
-  $(".npx-groups",d).innerHTML=grp(l,(id,n)=>card(id,n,m&&fg["n_"+id]))||'<div class="npx-empty">Nenhum NPC liberado pelo Mestre ainda.</div>'}
+  setH($(".npx-groups",d),grp(l,(id,n)=>card(id,n,m&&fg["n_"+id]))||'<div class="npx-empty">Nenhum NPC liberado pelo Mestre ainda.</div>')}
 const seasons=()=>Object.entries(S).sort((a,b)=>(a[1].ord||0)-(b[1].ord||0)||(a[1].name||"").localeCompare(b[1].name||""));
 function grp(l,fn,all){const by={};l.forEach(e=>{const k=S[e[1].season]?e[1].season:"";(by[k]=by[k]||[]).push(e)});
   return [...seasons().map(x=>x[0]),""].filter(k=>by[k]||(all&&k)).map(k=>`<details class="npx-ss" data-s="${k}"${CL.has(k)?"":" open"}><summary>${esc(k?S[k].name:"Sem temporada")} <small>(${(by[k]||[]).length})</small></summary><div class="npx-grid">${(by[k]||[]).map(e=>fn(...e)).join("")||'<div class="npx-empty">Nenhum NPC nesta temporada.</div>'}</div></details>`).join("")}
@@ -17327,7 +17394,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("#npx-prel [data-
   if(a==="prv")setPRel(n,c,r=>r&&{...r,vis:!r.vis});
   if(a==="prx"&&confirm("Remover esta relação?"))setPRel(n,c,()=>null)});
 document.addEventListener("input",e=>{if(e.target.classList?.contains("npx-prq"))paintPRel()});
-function paintAll(){if(DUST.size)return;sheets().forEach(s=>{paintCat(s);const mb=$(".npx-mem-box",s);if(mb)paintMem(mb)});paintMaster();paintPRel();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
+let PAR=0;function paintAll(){if(!PAR)PAR=requestAnimationFrame(()=>{PAR=0;paintNow()})}
+function paintNow(){if(DUST.size)return;sheets().forEach(s=>{paintCat(s);const mb=$(".npx-mem-box",s);if(mb)paintMem(mb)});paintMaster();paintPRel();paintEd();if(DT&&$("#npx-ov.on")&&!ED)detail(DT);requestAnimationFrame(runDust)}
 
 /* ── Tempo real ── */
 function sub(path,fn){if(U[path])return;U[path]=onValue(ref(db,path),s=>{fn(s.val()||{});paintAll()},()=>{})}
@@ -17437,5 +17505,66 @@ onAuthStateChanged(auth,u=>{if(un){un();un=null}paint(false);if(!u)return;
 let elrRaf=0;new MutationObserver(rs=>{if(elrRaf)return;for(const r of rs)for(const n of r.addedNodes)if(n.nodeType===1&&(n.classList?.contains("pa-el")||n.querySelector?.(".pa-el"))){elrRaf=requestAnimationFrame(()=>{elrRaf=0;paint(false)});return}}).observe(document.body,{childList:true,subtree:true});
 paint(false);
 </script>
+<style id="mem-ai-mobile">
+/* ═════ IA DA MEMÓRIA (painel do Mestre) ═════ */
+.npx-ai{margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px dashed rgba(167,139,250,.35);background:rgba(20,10,40,.35);font-size:.8rem}
+.npx-ai.on{border-style:solid;border-color:rgba(167,139,250,.6);background:linear-gradient(135deg,rgba(90,50,160,.18),rgba(0,0,0,.3))}
+.npx-ai-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:6px}.npx-ai-h b{color:#c9b6ff;letter-spacing:.04em}
+.npx-ai-tg{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.npx-ai-tg input{accent-color:#a78bfa;width:18px;height:18px}
+.npx-ai-l{opacity:.75;margin:4px 0 6px;line-height:1.4}
+.npx-ai-t{white-space:pre-wrap;padding:8px 10px;border-left:3px solid #a78bfa;background:rgba(0,0,0,.3);border-radius:6px;font-style:italic;color:#e6defa;overflow-wrap:anywhere}
+.npx-ai-b,.npx-ai-vs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.npx-ai select{max-width:100%}
+.npx-ai-ed{margin-top:8px}.npx-ai-ed textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical}
+
+/* ═════ DESEMPENHO: desfoque de fundo é o maior custo de GPU no celular ═════ */
+@media (pointer:coarse),(max-width:820px){
+  html body *:not(#tt *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html body .attr-box,html body .rl-card,html body .status-row{animation-duration:.3s!important}
+  html body .skill-item:hover,html body .status-item:hover,html body .attr-box:hover{transform:none!important}
+}
+
+/* ═════ FICHA NO CELULAR: nada achatado ═════ */
+@media (max-width:640px){
+  /* Atributos CP/PD/DP */
+  html body .attr-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin-top:18px!important}
+  html body .attr-box{padding:12px 4px 10px!important;gap:6px!important;min-width:0}
+  html body .attr-box span{font-size:clamp(1.6rem,8vw,2.2rem)!important}
+  html body .attr-box small{font-size:.85rem!important;letter-spacing:.04em!important}
+  html body .attr-box .controls{display:flex;gap:6px;justify-content:center}
+  html body .attr-box .btn-math{width:30px!important;height:30px!important;min-width:0!important;padding:0!important}
+  html body .status-info{flex-wrap:wrap;gap:6px}
+  /* Perícias: tabela vira cartões */
+  html body .sk-wrap{overflow:visible;border:0;background:none}
+  html body .sk-table{min-width:0!important;display:block}
+  html body .sk-table thead{display:none}
+  html body .sk-table tbody{display:grid;gap:8px}
+  html body .sk-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(0,0,0,.3)}
+  html body .sk-table td{display:flex;flex-direction:column;gap:3px;padding:0!important;border:0!important;min-width:0}
+  html body .sk-table td:nth-child(1){grid-column:1;font-size:.95rem;white-space:normal;flex-direction:row;align-items:center;flex-wrap:wrap}
+  html body .sk-table td:nth-child(6){grid-column:2;grid-row:1;align-items:flex-end;justify-content:center;font-size:1.05rem}
+  html body .sk-table td:nth-child(n+2):nth-child(-n+5)::before{font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+  html body .sk-table td:nth-child(2)::before{content:"Capacidade"}html body .sk-table td:nth-child(3)::before{content:"Treinamento"}
+  html body .sk-table td:nth-child(4)::before{content:"Bônus"}html body .sk-table td:nth-child(5)::before{content:"Kit"}
+  html body .sk-table .sk-sel{width:100%;min-width:0;font-size:16px}html body .sk-bonus{width:100%!important;font-size:16px}
+  html body .skill-item,html body .status-item{grid-template-columns:1fr auto auto auto!important;gap:8px!important}
+  html body .sk-admin-row,html body .sk-admin-lv,html body .sk-admin-caps{flex-wrap:wrap}
+  /* Capacidades */
+  html body .tree-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+  html body .tree-header>span{flex:1 1 160px;min-width:0;font-size:1rem!important;line-height:1.25;overflow-wrap:normal;word-break:normal}
+  html body .tree-total{white-space:nowrap;flex:0 0 auto;padding:6px 12px!important;font-size:.9rem!important}
+  html body .capacity-mod{flex-wrap:wrap}
+  html body .cap-hex-wrap{width:calc(100% + 16px);max-width:none;margin-left:-8px;margin-right:-8px}
+  html body .cap-hex-cell{width:19%}
+  html body .tree-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important}
+}
+</style>
+<script id="vid-gov">(function(){try{
+/* vídeos fora da tela (abas escondidas, outras fichas) ficam pausados: economiza muita memória e GPU */
+var io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting&&!document.hidden){if(v.autoplay&&v.paused)v.play().catch(function(){})}else if(!v.paused)v.pause()})},{rootMargin:'200px'});
+var seen=new WeakSet();function scan(){document.querySelectorAll('video').forEach(function(v){if(!seen.has(v)){seen.add(v);io.observe(v)}})}
+scan();setInterval(scan,2000);
+document.addEventListener('visibilitychange',function(){if(document.hidden)document.querySelectorAll('video').forEach(function(v){v.pause()})});
+}catch(e){}})();</script>
 </body>
 </html>
