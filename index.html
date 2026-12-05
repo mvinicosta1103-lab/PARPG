@@ -15422,8 +15422,8 @@ function mount(){
   if($("#tt"))return;
   const m=document.createElement("div");m.id="tt";m.hidden=true;m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-label","Mesa de combate");
   m.innerHTML=`<header><img alt="Protocolo Abissal" src="${window.__AL||""}"><b>Mesa de Combate</b><span id="tt-err" role="status" aria-live="polite"></span><button data-a="fs">Tela cheia</button><button data-a="panel">Painel</button><button data-a="3d">Modo 3D</button><button data-a="fit">Centralizar</button><button data-a="x">Fechar</button></header>
-<div id="tt-main"><div id="tt-stage"><div id="tt-view"><div id="tt-board"><div id="tt-terr"></div><div id="tt-grid"></div><canvas id="tt-fog"></canvas><canvas id="tt-ptc"></canvas></div></div><div id="tt-3d" hidden></div><div id="tt-dy"></div><div id="tt-am"></div><div id="tt-wt"></div><canvas id="tt-wx"></canvas><canvas id="tt-fgc"></canvas><div id="tt-clk"></div><div id="tt-fab"><button data-a="panel" class="fab" aria-label="Painel">☰</button><button data-a="ptmode" id="fab-pt" class="fab" hidden aria-label="Trilha">Editar</button><button data-a="fit" class="fab" aria-label="Centralizar">Foco</button><button data-a="3d" class="fab" aria-label="Alternar 2D e 3D">3D</button><button data-a="fs" class="fab" aria-label="Tela cheia">⛶</button></div><div id="tt-joy" hidden><div id="tt-jk"></div></div><div id="tt-qb" hidden><button data-mv="walk" aria-label="Andar">Andar</button><button data-mv="run" aria-label="Correr">Correr</button><button data-mv="crouch" aria-label="Agachar">Agachar</button><button data-a="turn" aria-label="Girar">↻</button></div></div><aside>
-<section id="tt-vw"><h4>Visual da mesa</h4><label class="ck"><input id="tv-cut" type="checkbox" ${CUT?"checked":""}> Paredes baixas no 3D (ver interiores)</label><button id="tv-sky">Olhar o céu (3D)</button><label>Tamanho dos tokens<input id="tv-ts" type="range" min="0.15" max="5" step="0.05"></label><label>Tamanho da interface<input id="tv-ui" type="range" min="0.8" max="1.8" step="0.05"></label><label class="ck"><input id="tv-gr" type="checkbox"> Mostrar grade</label><label class="ck"><input id="tv-v25" type="checkbox" checked> Mapa 2.5D visto de cima (prédios com volume e sombras)</label></section>
+<div id="tt-main"><div id="tt-stage"><div id="tt-view"><div id="tt-board"><div id="tt-terr"></div><div id="tt-grid"></div><canvas id="tt-fog"></canvas><canvas id="tt-ptc"></canvas></div></div><div id="tt-3d" hidden></div><div id="tt-dy"></div><div id="tt-am"></div><div id="tt-wt"></div><canvas id="tt-wx"></canvas><canvas id="tt-fgc"></canvas><div id="tt-clk"></div><div id="tt-fab"><button data-a="panel" class="fab" aria-label="Painel">☰</button><button data-a="ptmode" id="fab-pt" class="fab" hidden aria-label="Trilha">Editar</button><button data-a="fit" class="fab" aria-label="Centralizar">Foco</button><button data-a="3d" class="fab" aria-label="Alternar 2D e 3D">3D</button><button data-a="fs" class="fab" aria-label="Tela cheia">⛶</button></div><button data-a="tvx" id="tt-tvx" aria-label="Sair do Modo TV">Sair da TV</button><div id="tt-joy" hidden><div id="tt-jk"></div></div><div id="tt-qb" hidden><button data-mv="walk" aria-label="Andar">Andar</button><button data-mv="run" aria-label="Correr">Correr</button><button data-mv="crouch" aria-label="Agachar">Agachar</button><button data-a="turn" aria-label="Girar">↻</button></div></div><aside>
+<section id="tt-scn"><h4>Cenas salvas</h4><small>Salva mapa, relevo, objetos, luz, névoa e céu. Os tokens continuam onde estão.</small><div class="pa-row"><input id="scn-n" placeholder="Nome da cena (ex: Subsolo)" maxlength="40"><button data-a="scnsave">Salvar atual</button></div><div id="scn-l"></div></section><section id="tt-vw"><h4>Visual da mesa</h4><button id="tv-tv" class="pa-tvb">📺 Modo TV (tela dos jogadores)</button><label class="ck" id="tv-bcl"><input id="tv-bc" type="checkbox"> Transmitir minha câmera para a TV</label><label class="ck"><input id="tv-cine" type="checkbox" ${VX.cine?"checked":""}> Visual cinematográfico (brilho, vinheta, granulado)</label><label class="ck"><input id="tv-dio" type="checkbox" ${VX.dio?"checked":""}> Base de diorama sob o mapa (3D)</label><label class="ck"><input id="tv-gmv" type="checkbox" ${VX.gmv?"checked":""}> Grade 3D só ao mover token</label><label class="ck"><input id="tv-cut" type="checkbox" ${CUT?"checked":""}> Paredes baixas no 3D (ver interiores)</label><button id="tv-sky">Olhar o céu (3D)</button><label>Tamanho dos tokens<input id="tv-ts" type="range" min="0.15" max="5" step="0.05"></label><label>Tamanho da interface<input id="tv-ui" type="range" min="0.8" max="1.8" step="0.05"></label><label class="ck"><input id="tv-gr" type="checkbox"> Mostrar grade</label><label class="ck"><input id="tv-v25" type="checkbox" checked> Mapa 2.5D visto de cima (prédios com volume e sombras)</label></section>
 <section id="tt-ls"><h4>Tokens na mesa</h4><div id="tt-lst"></div></section>
 <section id="tt-prs"><h4>Objetos de cenário (importar)</h4><label>Tipo<select id="pr-k"><option value="glb">Modelo 3D (.glb)</option><option value="img">Imagem 2D (PNG/foto)</option></select></label><label>Arquivo<input id="pr-f" type="file" accept=".glb,.gltf,image/*"></label><label>…ou link direto<input id="pr-u" placeholder="https://… (.glb ou imagem)"></label><label>Imagem para o modo 2D (opcional, para modelos)<input id="pr-i" type="file" accept="image/*"></label><div class="row"><label>Nome<input id="pr-n"></label><label>Tamanho (células)<input id="pr-s" type="number" min="0.5" max="400" step="0.5" value="8"></label></div><button data-a="pradd" class="pri">Adicionar ao mapa</button><div id="pr-lst"></div><div id="pr-ed" hidden><div class="row"><label>X<input id="pr-x" type="number" step="0.5"></label><label>Y<input id="pr-y" type="number" step="0.5"></label></div><div class="row"><label>Tamanho<input id="pr-es" type="number" min="0.5" max="400" step="0.5"></label><label>Girar (°)<input id="pr-r" type="number" min="-360" max="360" step="15"></label></div><div class="row"><label>Altura (células)<input id="pr-z" type="number" step="0.5"></label><label>Imagem no 3D<select id="pr-m"><option value="s">Em pé</option><option value="f">No chão</option></select></label></div><div class="row"><button data-a="prdup">Duplicar</button><button data-a="prdel">Remover</button></div></div><small>Modelos .glb até ~2,5 MB sobem direto; maiores, use link. Toque num objeto no mapa para selecioná-lo e arraste-o (2D); no 3D use X/Y. O tamanho é o maior lado, em células.</small></section>
 <section id="tt-th"><h4>Aparência</h4><label>Tema pronto<select id="th-p"><option value="">— escolher —</option>${Object.keys(THP).map(k=>`<option>${k}</option>`).join("")}</select></label><div class="row"><label>Destaque<input id="th-ac" type="color"></label><label>Destaque 2<input id="th-ac2" type="color"></label></div><div class="row"><label>Fundo do painel<input id="th-bg" type="color"></label><label>Texto<input id="th-tx" type="color"></label></div><div class="row"><label>Fundo da mesa 1<input id="th-st1" type="color"></label><label>Fundo da mesa 2<input id="th-st2" type="color"></label></div><label>Borda dos tokens<input id="th-tb" type="color"></label><label>Arredondamento<input id="th-rad" type="range" min="0" max="28" step="1"></label><label>Opacidade do painel<input id="th-op" type="range" min="0.4" max="1" step="0.02"></label><label>Desfoque (vidro)<input id="th-bl" type="range" min="0" max="20" step="1"></label><label>Linhas da grade<input id="th-gr" type="range" min="0" max="0.4" step="0.01"></label><label>Fonte<select id="th-fn"><option value="">Padrão do site</option><option value="cinzel">Cinzel (gótica)</option><option value="spectral">Spectral (serifa)</option><option value="mono">Monoespaçada</option><option value="sans">Sem serifa</option></select></label><label class="ck"><input id="th-site" type="checkbox"> Aplicar as cores ao site inteiro</label><label>Qualidade gráfica (só neste aparelho)<select id="th-q"><option value="auto">Automática</option><option value="high">Alta</option><option value="med">Média</option><option value="low">Baixa (celulares fracos)</option></select></label><div class="row"><button data-a="thme" class="pri">Salvar para mim</button><button data-a="thclr">Limpar o meu</button></div><div id="th-m" class="row"><button data-a="thall">Aplicar para todos</button><button data-a="thgclr">Remover tema global</button></div><small>As mudanças aparecem na hora. “Salvar para mim” vale só neste aparelho; o Mestre pode “Aplicar para todos” e todos os jogadores passam a ver esse tema (o salvo no aparelho tem prioridade).</small></section>
@@ -16317,6 +16317,11 @@ function bindFx(m){
   $("#dy-p").onchange=e=>{if(e.target.value!=="")dyW(+e.target.value)};$("#dy-h").onchange=e=>dyW(+e.target.value);$("#dy-a").onchange=()=>dyW();$("#dy-d").onchange=()=>dyW();
   const skW=()=>{if(isM())w(update(ST,{sky:{sun:$("#sk-sun").value,moon:$("#sk-moon").value,star:$("#sk-star").value}}))};["sun","moon","star"].forEach(k=>$("#sk-"+k).onchange=skW);$("#sk-def").onclick=()=>{if(isM()){for(const k in SKY0)$("#sk-"+k).value=SKY0[k];skW()}};
   $("#tv-sky").onclick=()=>{if(T3&&mode3)T3.look();else err("Entre no Modo 3D para olhar o céu.")};
+  $("#tv-cine").onchange=e=>{VX.set("cine",e.target.checked);if(T3)T3.cine(e.target.checked)};
+  $("#tv-dio").onchange=e=>{VX.set("dio",e.target.checked);if(T3&&mode3){T3.regrid();T3.sync()}};
+  $("#tv-gmv").onchange=e=>VX.set("gmv",e.target.checked);
+  $("#tv-bc").onchange=e=>{BC=e.target.checked;if(BC&&!mode3)toggle3();err(BC?"Transmitindo sua câmera para quem estiver no Modo TV.":"Transmissão de câmera parada.")};
+  $("#tv-tv").onclick=()=>tvMode(true);
   $("#tv-cut").onchange=e=>{CUT=e.target.checked;try{localStorage.setItem("tt-cut",CUT?"1":"0")}catch{}if(T3&&mode3)T3.sync()};
   const spW=()=>{if(isM())w(update(ST,{spd:{walk:cl(+$("#sp-w").value||3.4,.2,30),run:cl(+$("#sp-r").value||8,.2,30),crouch:cl(+$("#sp-c").value||1.8,.2,30)}}))};$("#sp-w").onchange=$("#sp-r").onchange=$("#sp-c").onchange=spW;
   $("#wx-t").onchange=$("#wx-i").onchange=()=>{if(isM())w(update(ST,{wx:{t:$("#wx-t").value,i:+$("#wx-i").value||.6}}))};
@@ -16341,6 +16346,10 @@ function bindFx(m){
     else if(a==="prdup"&&isM()&&(S.props||{})[SELPR]){const p={...S.props[SELPR]};p.x=(p.x||0)+2;p.y=(p.y||0)+2;w(push(ref(db,"tabletop/state/props"),p).then(r=>{SELPR=r.key;render()}))}
     else if(b.dataset.pr){SELPR=b.dataset.pr;render()}
     else if(a==="ueimp"&&isM())ueImport();
+    else if(a==="tvx")tvMode(false)
+    else if(a==="scnsave"&&isM())scnSave()
+    else if(b.dataset.scl&&isM())scnLoad(b.dataset.scl)
+    else if(b.dataset.scd&&isM()&&confirm("Apagar esta cena salva?"))w(set(ref(db,"tabletop/scenes/"+b.dataset.scd),null));
     else if(a==="bmgen"&&isM())genMap($("#bm-k").value,cl(Math.round(+$("#bm-w").value)||140,10,400),cl(Math.round(+$("#bm-h").value)||100,10,400))
     else if((a==="clrw"||a==="clra")&&isM())clearCells(a==="clra")
     else if(b.dataset.it){SELIT=b.dataset.it;render()}
@@ -16349,6 +16358,28 @@ function bindFx(m){
     else if(a==="itadd"&&isM()){const k=$("#ti-k").value,p=IP[k],v=$("#tt-view");let x=(v.clientWidth/2-PX)/Z/CELL,y=(v.clientHeight/2-PY)/Z/CELL;if(!(x>0&&y>0)){x=(S.cols||30)/2;y=(S.rows||20)/2}
       const n={k,n:$("#ti-n").value.trim()||p[1],x:cl(Math.round(x),0,(S.cols||30)),y:cl(Math.round(y),0,(S.rows||20)),s:cl(+$("#ti-s").value||1,.3,8),lr:cl(+$("#ti-lr").value||0,0,60),lc:$("#ti-lc").value,on:true};
       if(pendI)n.i=pendI;pendI=null;$("#ti-f").value="";$("#ti-n").value="";w(push(ref(db,"tabletop/state/items"),n).then(r=>{SELIT=r.key;render()}))}})}
+/* ───── Opções visuais do 3D (por aparelho) ───── */
+const VX=(()=>{const g=(k,d)=>{try{const v=localStorage.getItem("tt-"+k);return v==null?d:v==="1"}catch{return d}};
+  return{cine:g("cine",Q>0&&!LM),dio:g("dio",true),gmv:g("gmv",true),set(k,v){this[k]=v;try{localStorage.setItem("tt-"+k,v?"1":"0")}catch{}}}})();
+/* ───── Modo TV + transmissão da câmera do mestre ───── */
+let BC=false,TV=false,camOff=null,lastCam="";const CAM=ref(db,"tabletop/cam");
+setInterval(()=>{if(!BC||!isM()||!T3||!mode3||TV)return;const c=T3.cam(),k=JSON.stringify(c);if(k===lastCam)return;lastCam=k;w(set(CAM,{...c,ts:Date.now()}))},180);
+async function tvMode(on){const r=document.documentElement;
+  if(on){if(!mode3)await toggle3();if(!mode3)return;TV=true;r.classList.add("tt-tv");camOff=onValue(CAM,s=>{const c=s.val();if(T3&&TV)T3.follow(c)},()=>err("Sem permissão para ler a câmera do mestre."));
+    try{const el=$("#tt");if(!document.fullscreenElement&&el.requestFullscreen)await el.requestFullscreen()}catch{}
+    try{screen.orientation?.lock?.("landscape").catch(()=>{})}catch{}}
+  else{TV=false;r.classList.remove("tt-tv");if(camOff){camOff();camOff=null}T3?.follow(null);try{if(document.fullscreenElement)await document.exitFullscreen()}catch{}}}
+document.addEventListener("fullscreenchange",()=>{if(TV&&!document.fullscreenElement)tvMode(false)});
+/* ───── Cenas salvas ───── */
+const SCK=["map","glb","cols","rows","props","items","amb","fg","day","sky","wx","fov"];let SCN={},scnOn=false;
+function scnUI(){const l=$("#scn-l");if(!l)return;$("#tt-scn").hidden=!isM();if(isM()&&!scnOn){scnOn=true;onValue(ref(db,"tabletop/scenes"),s=>{SCN=s.val()||{};scnUI()},()=>{})}
+  const h=Object.entries(SCN).sort((a,b)=>(a[1].t||0)-(b[1].t||0)).map(([id,c])=>`<div class="pa-row"><button data-scl="${id}">▶ ${hx(c.n||"Cena")}</button><button data-scd="${id}" aria-label="Apagar cena">✕</button></div>`).join("");
+  if(l.dataset.h!==h){l.dataset.h=h;l.innerHTML=h||"<small>Nenhuma cena salva ainda.</small>"}}
+async function scnSave(){const n=$("#scn-n").value.trim()||"Cena "+(Object.keys(SCN).length+1),d={};for(const k of SCK)if(S[k]!=null)d[k]=S[k];
+  await w(push(ref(db,"tabletop/scenes"),{n,t:Date.now(),d,c:CELLS||{}}));$("#scn-n").value="";err("Cena “"+n+"” salva.")}
+async function scnLoad(id){const c=SCN[id];if(!c)return;const U={};for(const k of SCK)U[k]=c.d&&c.d[k]!=null?c.d[k]:null;
+  err("Trocando para “"+(c.n||"cena")+"”…");await w(update(ST,U));await w(set(ref(db,"tabletop/state/cells"),c.c||null));err("Cena “"+(c.n||"")+"” carregada.")}
+setInterval(()=>{if($("#tt")&&!$("#tt").hidden){scnUI();const b=$("#tv-bcl");if(b)b.hidden=!isM()}},1000);
 /* ───── Modo 3D (Three.js carregado sob demanda) ───── */
 async function toggle3(){
   mode3=!mode3;$("#tt-view").hidden=mode3;$("#tt-3d").hidden=!mode3;$('[data-a="3d"]').textContent=mode3?"Modo 2D":"Modo 3D";
@@ -16359,11 +16390,15 @@ async function build3d(){
   const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/+esm"),host=$("#tt-3d");
   const SM=LM?class extends THREE.MeshLambertMaterial{constructor(o){const{roughness,metalness,...r}=o||{};super(r)}}:THREE.MeshStandardMaterial;
   const R=new THREE.WebGLRenderer({antialias:Q>1,powerPreference:"high-performance"});R.setPixelRatio(Math.min(devicePixelRatio,LM?1:[1,1.25,2][Q]));R.shadowMap.enabled=Q>0&&!LM;R.shadowMap.autoUpdate=false;host.appendChild(R.domElement);R.domElement.addEventListener("webglcontextlost",()=>err("O 3D perdeu o contexto gráfico (pouca memória do aparelho). Tentando recuperar; se falhar, volte ao 2D e reduza a qualidade em Aparência."));
+  const B3="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",GLX=()=>GLX.p||(GLX.p=Promise.all([import(B3+"loaders/GLTFLoader.js/+esm"),import(B3+"loaders/DRACOLoader.js/+esm").catch(()=>null),import(B3+"loaders/KTX2Loader.js/+esm").catch(()=>null),import(B3+"libs/meshopt_decoder.module.js/+esm").catch(()=>null)]).then(([g,d,k,mo])=>{const L=new g.GLTFLoader();
+    try{if(d){const x=new d.DRACOLoader();x.setDecoderPath(B3+"libs/draco/gltf/");L.setDRACOLoader(x)}}catch{}
+    try{if(k){const x=new k.KTX2Loader();x.setTranscoderPath(B3+"libs/basis/");x.detectSupport(R);L.setKTX2Loader(x)}}catch{}
+    try{if(mo&&mo.MeshoptDecoder)L.setMeshoptDecoder(mo.MeshoptDecoder)}catch{}return L}));
   const sc=new THREE.Scene();sc.background=new THREE.Color(0x050507);sc.fog=new THREE.FogExp2(0x050507,.012);
   const cam=new THREE.PerspectiveCamera(50,1,.1,600),hemi=new THREE.HemisphereLight(0x8899bb,0x4a3428,1.7),sun=new THREE.DirectionalLight(0xffe8d0,1.1),red=new THREE.PointLight(0xff2a2a,40,40);
   sun.castShadow=Q>0&&!LM;sun.shadow.mapSize.set([512,1024,2048][Q],[512,1024,2048][Q]);sc.add(hemi,sun,sc.add(sun.target)&&red);
   const world=new THREE.Group(),tg=new THREE.Group();sc.add(world,tg);const skyUp=sky3d(THREE,sc);
-  const C={yaw:.5,pit:.95,dist:30,tx:0,tz:0,ty:0},M={},A={},ray=new THREE.Raycaster(),mv=new THREE.Vector2(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  let GRD=null,FOL=null,CP=null;const C={yaw:.5,pit:.95,dist:30,tx:0,tz:0,ty:0},M={},A={},ray=new THREE.Raycaster(),mv=new THREE.Vector2(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   let pin=null,key="",run=false,gl=null,ptr=null,d3=null,bp=null,tp=null,RL=null,useGLB=false,model=null,PK=[],gk=0,lastDk="",DMAX=400,shE=0,gT=-1e9,gP=0;const rel=new THREE.Group(),SC=new Map(),ray2=new THREE.Raycaster(),DN=new THREE.Vector3(0,-1,0),OR=new THREE.Vector3(),FLOOR=-3.5;
   const tex=(u,ini,col,cb)=>{if(u){const t=new THREE.TextureLoader().load(u,x=>cb&&cb(x.image.width/x.image.height));t.colorSpace=THREE.SRGBColorSpace;return t}
     const c=document.createElement("canvas");c.width=96;c.height=128;const x=c.getContext("2d");x.fillStyle=col;x.fillRect(0,0,96,128);x.fillStyle="#fff";x.font="700 70px Cinzel,serif";x.textAlign="center";x.textBaseline="middle";x.fillText((ini||"?")[0].toUpperCase(),48,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
@@ -16374,7 +16409,7 @@ async function build3d(){
   function sched(){const n=performance.now();if(n-gT>90){gT=n;ground()}else if(!gP){gP=1;setTimeout(()=>{gP=0;gT=performance.now();ground()},100)}}
   function ground(){
     const my=++gk,W=S.cols||30,H=S.rows||20,ok=/^(https?:|data:image)/i.test(S.map||""),uG=!!(S.glb&&/^(https?:|data:)/i.test(S.glb));
-    rel.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});rel.clear();world.clear();PK=[];model=null;SC.clear();
+    rel.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});rel.clear();world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()})});world.clear();PK=[];model=null;SC.clear();
     const Rl=readRel(W,H);if(uG){Rl.hc.fill(0);Rl.kd.fill(0)}
     const ch=new Float32Array(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=cornersOf(Rl,x,y),b=(y*W+x)*4;ch[b]=c[0];ch[b+1]=c[1];ch[b+2]=c[2];ch[b+3]=c[3]}
     Rl.ch=ch;RL=uG?null:Rl;useGLB=uG;
@@ -16412,7 +16447,9 @@ async function build3d(){
     const gl2=new Float32Array((W*(H+1)+(W+1)*H)*6);let o2=0;
     for(let j=0;j<=H;j++)for(let i=0;i<W;i++){gl2[o2++]=i;gl2[o2++]=gpt[j*GW+i]+.012;gl2[o2++]=j;gl2[o2++]=i+1;gl2[o2++]=gpt[j*GW+i+1]+.012;gl2[o2++]=j}
     for(let i=0;i<=W;i++)for(let j=0;j<H;j++){gl2[o2++]=i;gl2[o2++]=gpt[j*GW+i]+.012;gl2[o2++]=j;gl2[o2++]=i;gl2[o2++]=gpt[(j+1)*GW+i]+.012;gl2[o2++]=j+1}
-    const ge=new THREE.BufferGeometry();ge.setAttribute("position",new THREE.BufferAttribute(gl2,3));rel.add(new THREE.LineSegments(ge,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.1})));
+    const ge=new THREE.BufferGeometry();ge.setAttribute("position",new THREE.BufferAttribute(gl2,3));GRD=new THREE.LineSegments(ge,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.1,depthWrite:false}));rel.add(GRD);
+    if(VX.dio){const bh=Math.max(1.2,Math.max(W,H)*.03),bx=new THREE.Mesh(new THREE.BoxGeometry(W+1.6,bh,H+1.6),new SM({color:0x141018,roughness:1}));bx.position.set(W/2,(uG?0:FLOOR)-bh/2-.01,H/2);bx.receiveShadow=true;rel.add(bx);
+      const ed=new THREE.LineSegments(new THREE.EdgesGeometry(bx.geometry),new THREE.LineBasicMaterial({color:0x8a1414,transparent:true,opacity:.75}));ed.position.copy(bx.position);rel.add(ed)}
     /* paredes, árvores e água (sobre o relevo) */
     const wl=Rl.ter.filter(q=>q[2]==="w"),pl=Rl.ter.filter(q=>q[2]==="p"),wt=Rl.ter.filter(q=>q[2]==="a"),dm=new THREE.Object3D(),cmin=(x,y)=>{const b=(y*W+x)*4;return Math.min(ch[b],ch[b+1],ch[b+2],ch[b+3])},cmax=(x,y)=>{const b=(y*W+x)*4;return Math.max(ch[b],ch[b+1],ch[b+2],ch[b+3])};
     const inst=(geo,mat,list,fn)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach(([x,y],i)=>{dm.rotation.set(0,0,0);fn(x,y);dm.updateMatrix();im.setMatrixAt(i,dm.matrix)});im.castShadow=im.receiveShadow=true;im.instanceMatrix.needsUpdate=true;rel.add(im);PK.push(im)};
@@ -16425,7 +16462,7 @@ async function build3d(){
     /* câmera / alcance para mapas grandes */
     const dk=W+"x"+H+"|"+(uG?1:0);DMAX=Math.max(160,Math.max(W,H)*2.2);cam.far=Math.max(700,DMAX*3);cam.updateProjectionMatrix();
     if(dk!==lastDk){lastDk=dk;C.tx=W/2;C.tz=H/2;C.dist=Math.min(DMAX,Math.max(W,H)*.85);C.ty=0}
-    if(uG)import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js/+esm").then(({GLTFLoader})=>new GLTFLoader().load(S.glb,g=>{if(my!==gk)return;const o=g.scene,b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),k=Math.max(W,H)/Math.max(sz.x,sz.z||1);o.scale.setScalar(k);b.setFromObject(o);o.position.set(W/2-(b.min.x+b.max.x)/2,-b.min.y,H/2-(b.min.z+b.max.z)/2);o.traverse(x=>{x.castShadow=x.receiveShadow=true});o.updateMatrixWorld(true);world.add(o);model=o;SC.clear()},undefined,()=>err("Falha ao carregar o .glb (link direto/CORS liberado, ou arquivo inválido).")),()=>err("Falha ao carregar o leitor de modelos 3D."));
+    if(uG)GLX().then(L=>L.load(S.glb,g=>{if(my!==gk)return;const o=g.scene,b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),k=Math.max(W,H)/Math.max(sz.x,sz.z||1);o.scale.setScalar(k);b.setFromObject(o);o.position.set(W/2-(b.min.x+b.max.x)/2,-b.min.y,H/2-(b.min.z+b.max.z)/2);o.traverse(x=>{x.castShadow=x.receiveShadow=true});o.updateMatrixWorld(true);world.add(o);model=o;SC.clear()},undefined,()=>err("Falha ao carregar o .glb (link direto/CORS liberado, ou arquivo inválido).")),()=>err("Falha ao carregar o leitor de modelos 3D."));
   }
   function mk(id,t,v){const g=new THREE.Group(),inn=new THREE.Group(),s=tsz(t),col=/^#[0-9a-f]{6}$/i.test(t.c)?t.c:"#b30000",n=v.g?Math.min(v.show?v.cnt:99,t.k==="legiao"?9:5):1,H=(n>1?1.2:1.8)*s,
       o={g,inn,H,col,tx:0,tz:0,s,key:"",st:[],af:.7,ab:.7,hasB:!!v.ib,face:0,sx:{},sp3:{},stance:"walk",deadImg:false,useS:0,cur:null,t0:0};
@@ -16461,13 +16498,20 @@ async function build3d(){
       if(hm){const s=S.tokens[it.hold]?.s||1;tx=hm.g.position.x+.4*s;tz=hm.g.position.z;ty=hm.g.position.y+.9*s}else{tx=it.x||0;tz=it.y||0;ty=surf(tx,tz)+.45*(it.s||1)}
       const g=o.g;if(!o.init){g.position.set(tx,ty,tz);o.init=true}const k=Math.min(1,dt*9);g.position.x+=(tx-g.position.x)*k;g.position.y+=(ty-g.position.y)*k;g.position.z+=(tz-g.position.z)*k;
       o.L.intensity=o.base*(.92+.08*Math.sin(now/80+o.ph));o.L.visible=o.base>0}}
-  function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(CP){CP.setPixelRatio(R.getPixelRatio());CP.setSize(w,h)}}
+  let cineP=null;async function cine(on){if(!on){CP=null;return}if(CP)return;try{cineP=cineP||Promise.all(["postprocessing/EffectComposer.js","postprocessing/RenderPass.js","postprocessing/UnrealBloomPass.js","postprocessing/ShaderPass.js","postprocessing/OutputPass.js"].map(f=>import(B3+f+"/+esm")));
+    const[{EffectComposer},{RenderPass},{UnrealBloomPass},{ShaderPass},{OutputPass}]=await cineP;if(!VX.cine)return;
+    const c=new EffectComposer(R);c.addPass(new RenderPass(sc,cam));c.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.55,.45,.82));c.addPass(new OutputPass());
+    const vg=new ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:"uniform sampler2D tDiffuse;uniform float t;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=vUv-.5;float v=smoothstep(.82,.25,length(d)*1.15);c.rgb*=mix(.35,1.,v);float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,.86)*vec3(1.03,.98,.97);c.rgb+=(h(vUv*512.)-.5)*.035;gl_FragColor=c;}"});
+    const r0=vg.render.bind(vg);vg.render=(...a)=>{vg.uniforms.t.value=(performance.now()/1000)%100;r0(...a)};c.addPass(vg);CP=c;size()}catch(e){err("Não consegui carregar o visual cinematográfico.")}}
+  if(VX.cine)cine(true);
   new ResizeObserver(size).observe(host);
   let prN=Math.min(devicePixelRatio,LM?1:[1,1.25,2][Q]);const FT=LM||Q===0?30:60;const prMax=prN;let fA=0,fN=0,shT=0;
   function perf(dt){const n=performance.now();if(n-shT>120){shT=n;R.shadowMap.needsUpdate=true}fA+=dt;fN++;if(fA>=1.2){const f=fN/fA;fA=fN=0;if(f<FT*(FT<60?.82:.63)&&prN>.55){prN=Math.max(.55,prN-.15);R.setPixelRatio(prN);size()}else if(f>FT*.93&&prN<prMax){prN=Math.min(prMax,prN+.1);R.setPixelRatio(prN);size()}}}
   const smallTex=(u,mx)=>{const t=new THREE.Texture();t.colorSpace=THREE.SRGBColorSpace;const im=new Image();im.crossOrigin="anonymous";im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);t.image=c;t.needsUpdate=true};im.onerror=()=>err("Não consegui carregar uma imagem no 3D (link bloqueado por CORS?).");im.src=u;return t};
   const PRG=new THREE.Group();sc.add(PRG);const PR={};let gL=null;
-  const loadG=u=>(gL?Promise.resolve(gL):import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js/+esm").then(({GLTFLoader})=>gL=new GLTFLoader())).then(L=>new Promise((ok,no)=>L.load(u,g=>ok(g.scene),undefined,no)));
+  const loadG=u=>(gL?Promise.resolve(gL):GLX().then(L=>gL=L)).then(L=>new Promise((ok,no)=>L.load(u,g=>ok(g.scene),undefined,no)));
   function syncPr(){const P=S.props||{};for(const id of Object.keys(PR))if(!P[id]){PRG.remove(PR[id].g);delete PR[id]}
     for(const[id,p]of Object.entries(P)){const key=p.k+"|"+(p.u||"").length+"|"+(p.m||"s")+"|"+(p.a||1);let o=PR[id];
       if(!o||o.key!==key){if(o)PRG.remove(o.g);const g=new THREE.Group();o=PR[id]={g,key,p};PRG.add(g);
@@ -16500,6 +16544,8 @@ async function build3d(){
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("contextmenu",e=>e.preventDefault());
   el.addEventListener("wheel",e=>{e.preventDefault();C.dist=Math.max(1.2,Math.min(DMAX,C.dist*(e.deltaY<0?.9:1.1)))},{passive:false});
   let last=0;const loop=t=>{if(!run)return;requestAnimationFrame(loop);if(FT<60&&t-last<31)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;
+    if(FOL){const k=Math.min(1,dt*2.2);let dy=FOL.yaw-C.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));C.yaw+=dy*k;C.pit+=(FOL.pit-C.pit)*k;C.dist+=(FOL.dist-C.dist)*k;C.tx+=(FOL.tx-C.tx)*k;C.tz+=(FOL.tz-C.tz)*k}
+    if(GRD){const tg2=VX.gmv?((d3||tp||(SEL&&canMove(S.tokens[SEL])&&!FOL))?.16:0):.1;const m=GRD.material;m.opacity+=(tg2-m.opacity)*Math.min(1,dt*6);GRD.visible=m.opacity>.005}
     C.ty+=(surf(C.tx,C.tz)-C.ty)*Math.min(1,dt*4);
     const cp=Math.max(.15,C.pit),lu=Math.max(0,.15-C.pit);cam.position.set(C.tx+Math.sin(C.yaw)*Math.cos(cp)*C.dist,C.ty+Math.sin(cp)*C.dist,C.tz+Math.cos(C.yaw)*Math.cos(cp)*C.dist);cam.lookAt(C.tx,C.ty+lu*C.dist*1.4,C.tz);
     {const E=Math.max(18,Math.min(90,C.dist*.9));if(Math.abs(E-shE)>1){shE=E;const s=sun.shadow.camera;s.left=-E;s.right=E;s.top=E;s.bottom=-E;s.far=E*6;s.updateProjectionMatrix()}
@@ -16516,8 +16562,8 @@ async function build3d(){
       o.inn.position.set(px,y,0);o.inn.rotation.set(rx,ry,rz);o.inn.scale.set(sc,sc*(o.stance==="crouch"&&o.cur!=="crouch"?.74:1),sc);o.blob.material.color.set(col??(o.aw?0xffc247:0));o.blob.material.opacity=col||o.aw?.7:.4;o.ring.visible=id===SEL;
       {const cx=cam.position.x-g.position.x,cz=cam.position.z-g.position.z,f=o.face||0,bk=o.hasB&&(cx*Math.sin(f)+cz*Math.cos(f))<0,mt=bk&&!o.useS?o.mb:o.mf,as=o.useS||(bk?o.ab:o.af);for(const q of o.st){if(q.material!==mt)q.material=mt;q.scale.set(o.H*as,o.H,1)}}}
     if(LM){const near=C.dist<48;if(rel._near!==near||rel._k!==gk||rel._n!==rel.children.length){rel._near=near;rel._k=gk;rel._n=rel.children.length;for(const o of rel.children)if(o.userData.far)o.visible=near}}
-    perf(dt);moveIt(dt);skyUp(cam,hourNow());R.render(sc,cam)};
-  return{on(){run=true;size();requestAnimationFrame(loop)},sync,fx(id,t){A[id]={t,s:performance.now()}},ptl,yaw:()=>C.yaw,look(){const h=hourNow(),d=skyDir(h,skyDir(h,0)[1]>=-.04?0:12);C.yaw=Math.atan2(-d[0],-d[2]);C.pit=-.28},off(){run=false}}}
+    perf(dt);moveIt(dt);skyUp(cam,hourNow());if(CP)CP.render(dt);else R.render(sc,cam)};
+  return{on(){run=true;size();requestAnimationFrame(loop)},sync,fx(id,t){A[id]={t,s:performance.now()}},ptl,yaw:()=>C.yaw,cam:()=>({yaw:+C.yaw.toFixed(3),pit:+C.pit.toFixed(3),dist:+C.dist.toFixed(2),tx:+C.tx.toFixed(2),tz:+C.tz.toFixed(2)}),follow(c){FOL=c&&isFinite(c.tx)?c:null},cine,regrid(){key=""},look(){const h=hourNow(),d=skyDir(h,skyDir(h,0)[1]>=-.04?0:12);C.yaw=Math.atan2(-d[0],-d[2]);C.pit=-.28},off(){run=false}}}
 function pose(){}
 async function open(){mount();const m=$("#tt");m.hidden=false;if(!m._ob){m._ob=new MutationObserver(()=>document.documentElement.classList.toggle("tt-open",!m.hidden));m._ob.observe(m,{attributes:true,attributeFilter:["hidden"]})}document.documentElement.classList.add("tt-open");if(MQM.matches&&!window.__ttm){window.__ttm=1;m.classList.add("hide-aside")}$("#tt-m").hidden=!isM();$("#tt-mk").hidden=!isM();$("#tt-new").hidden=!isM();$("#tt-pl").hidden=isM();$('[data-a="tok"]').textContent=isM()?"Adicionar token":"Adicionar meu token";$("#tt-map").value=S.map?.startsWith("http")?S.map:"";$("#tt-cols").value=S.cols||30;$("#tt-rows").value="";mapUI();fitted=false;applyView();render();libRender();if(!RAF)RAF=requestAnimationFrame(tick);
   if(!live){live=true;
@@ -17771,5 +17817,39 @@ window.setBloodFx=async function(on){if(auth.currentUser?.email!==MASTER)return;
 new MutationObserver(()=>{const e=document.getElementById('blood-fx-state');if(e&&!e.dataset.k){e.dataset.k=1;label()}}).observe(document.body,{childList:true,subtree:true});
 }catch(e){console.warn('bloodfx',e)}
 </script>
+
+<style id="pa-vtt2">
+/* Modo TV: só o 3D, sem interface */
+html.tt-tv #tt>header,html.tt-tv #tt aside,html.tt-tv #tt-fab,html.tt-tv #tt-joy,html.tt-tv #tt-qb,html.tt-tv #tt-err,html.tt-tv #pf-dock,html.tt-tv #tt-btn{display:none!important}
+html.tt-tv #tt-main{grid-template-columns:1fr!important}
+html.tt-tv #tt,html.tt-tv #tt-main,html.tt-tv #tt-stage{inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important}
+#tt-tvx{display:none}
+html.tt-tv #tt-tvx{display:block;position:absolute;top:10px;right:10px;z-index:50;padding:6px 12px;font-size:.7rem;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.45);color:#ddd;opacity:.18;transition:opacity .3s}
+html.tt-tv #tt-tvx:hover,html.tt-tv #tt-tvx:focus{opacity:1}
+.pa-tvb{width:100%;margin:4px 0 6px}
+#tt-scn .pa-row{display:flex;gap:6px;margin-top:6px}#tt-scn .pa-row>input{flex:1;min-width:0}#tt-scn [data-scl]{flex:1;text-align:left}
+
+/* ── Celular: árvore de capacidades com botões compactos ── */
+@media (max-width:700px){
+  html body .cap-hex-wrap .cap-hex-btn{width:20px!important;height:20px!important;min-width:0!important;min-height:0!important;max-height:20px!important;padding:0!important;font-size:13px!important;border-width:1.5px!important;flex:0 0 20px!important}
+  html body .cap-hex-wrap .cap-hex-btn::after{inset:-6px}
+  html body .cap-hex-wrap .cap-hex-ctrl{gap:5px!important}
+  html body .cap-hex-wrap .cap-hex-cell{gap:2px!important}
+  html body .cap-hex-wrap .cap-hex-val{font-size:max(3.6cqw,12px)!important}
+
+  /* painel flutuante do canto: recolhido em um botão só */
+  html body #pf-tg{display:flex}
+  html body #pf-dock:not(.open)>:not(#pf-tg){display:none!important}
+  html body #pf-dock{gap:6px;max-width:calc(100vw - 130px)}
+  html body #pf-dock :is(#perf-btn,#am-btn,#rl-amb-toggle){min-height:30px!important;padding:5px 11px!important;font-size:.66rem!important;transform:none!important}
+  html body #pf-dock .pf-row>*{transform:scale(.82);transform-origin:left bottom}
+}
+#pf-tg{display:none;order:-1;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.16);background:rgba(10,8,14,.88);color:#eee;font-size:17px;cursor:pointer;opacity:.85}
+#pf-dock.open #pf-tg{opacity:1;box-shadow:0 0 0 1px rgba(200,0,0,.5)}
+</style>
+<script id="pa-dock-tg">(function(){function go(){var d=document.getElementById('pf-dock');if(!d)return setTimeout(go,400);if(document.getElementById('pf-tg'))return;
+var b=document.createElement('button');b.id='pf-tg';b.type='button';b.textContent='⚙';b.setAttribute('aria-label','Mostrar opções do site');b.setAttribute('aria-expanded','false');
+b.onclick=function(){var o=d.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'⚙'};d.insertBefore(b,d.firstChild)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script>
 </body>
 </html>
