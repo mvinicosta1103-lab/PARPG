@@ -10150,6 +10150,13 @@ function buildTitlePane(){
                 <button class="cmd-btn cmd-btn-ghost" onclick="setTitleVanity(false)">🚫 Ocultar Todos</button>
             </div>
         </div>
+        <div class="cmd-subsection">
+            <div class="cmd-subsection-title">Efeito de Sangue da Logo — <span id="blood-fx-state">Ativado</span></div>
+            <div class="cmd-actions" style="margin-top:0;">
+                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(true)">🩸 Ativar</button>
+                <button class="cmd-btn cmd-btn-ghost" onclick="setBloodFx(false)">🚫 Desativar</button>
+            </div>
+        </div>
         <div class="cmd-actions">
             <button class="cmd-btn cmd-btn-primary" onclick="cmdApplyTitle()">✦ Aplicar Título</button>
             <button class="cmd-btn cmd-btn-danger"  onclick="cmdRemoveTitle()">✕ Remover Título</button>
@@ -17722,7 +17729,7 @@ function draw(dt){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H+EXT);v
   ctx.bezierCurveTo(x+r*.15,y-t*.55,x+r,y-r*.9,x+r,y);ctx.arc(x,y,r,0,Math.PI);ctx.bezierCurveTo(x-r,y-r*.9,x-r*.15,y-t*.55,x,y-t);ctx.fill();
   ctx.fillStyle='rgba(255,215,215,.5)';ctx.beginPath();ctx.ellipse(x-r*.35,y,r*.2,r*.3,0,0,7);ctx.fill()}
  drops.length=k;ctx.globalAlpha=1}
-function active(){return !dead&&!reduce&&cv&&cv.style.display!=='none'&&vis&&!document.hidden}
+function active(){return !dead&&window.__bloodFx!==false&&!reduce&&cv&&cv.style.display!=='none'&&vis&&!document.hidden}
 function frame(t){if(!active()){running=0;last=0;return}requestAnimationFrame(frame);
  if(!last){last=t;return}var el=(t-last)/1000;if(el<minDt-.003)return;last=t;
  var t0=performance.now();try{draw(Math.min(el,.05))}catch(e){kill();return}
@@ -17732,7 +17739,7 @@ function kill(){dead=1;if(cv)cv.style.display='none'}
 function adapt(avg){ // degrada sozinho se o aparelho estiver lento
  if(avg>4&&level<3){level++;if(level===1)minDt=1/30;else if(level===2){dprMax=1;layout()}else{drips.length=Math.ceil(drips.length/2)}}
  else if(avg>10&&level>=3)kill()}
-function layout(){wrap=document.querySelector('.title-wrap');if(!wrap||dead)return;img=wrap.querySelector('.abyss-logo');
+function layout(){wrap=document.querySelector('.title-wrap');if(!wrap||dead)return;if(window.__bloodFx===false){if(cv)cv.style.display='none';drops.length=0;return}img=wrap.querySelector('.abyss-logo');
  if(!img||!img.naturalWidth){if(cv)cv.style.display='none';return}
  var r=img.getBoundingClientRect(),wr=wrap.getBoundingClientRect();if(!r.width){return}
  W=r.width;H=r.height;EXT=Math.min(190,W*.3);dpr=Math.min(devicePixelRatio||1,dprMax,Math.sqrt(1.4e6/(W*(H+EXT))));
@@ -17747,9 +17754,22 @@ function init(){layout();var w=document.querySelector('.title-wrap');if(!w)retur
  new MutationObserver(sched).observe(w,{childList:true,subtree:true});
  if(window.ResizeObserver)new ResizeObserver(sched).observe(w);
  if(window.IntersectionObserver)new IntersectionObserver(function(e){vis=e[0].isIntersecting;if(vis){sched();run()}}).observe(w);
- addEventListener('resize',sched);addEventListener('load',sched);
+ addEventListener('resize',sched);addEventListener('bloodfx',function(){dead=0;level=0;sched()});addEventListener('load',sched);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)run()})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,50)});else setTimeout(init,50);
 })();</script>
+<script type="module">
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+try{
+const db=getDatabase(),auth=getAuth(),MASTER='mestre@parpg.com',K='abyss-bloodfx';
+function label(){const e=document.getElementById('blood-fx-state');if(e)e.textContent=window.__bloodFx===false?'Desativado':'Ativado'}
+function apply(on){window.__bloodFx=on;try{localStorage.setItem(K,on?'1':'0')}catch(e){}label();dispatchEvent(new Event('bloodfx'))}
+try{if(localStorage.getItem(K)==='0')window.__bloodFx=false}catch(e){}
+let sub=0;onAuthStateChanged(auth,u=>{if(u&&!sub){sub=1;onValue(ref(db,'settings/bloodFx'),x=>apply(x.val()!==false))}});
+window.setBloodFx=async function(on){if(auth.currentUser?.email!==MASTER)return;try{await set(ref(db,'settings/bloodFx'),!!on)}catch(e){alert('Não foi possível salvar a configuração.')}};
+new MutationObserver(()=>{const e=document.getElementById('blood-fx-state');if(e&&!e.dataset.k){e.dataset.k=1;label()}}).observe(document.body,{childList:true,subtree:true});
+}catch(e){console.warn('bloodfx',e)}
+</script>
 </body>
 </html>
