@@ -6029,6 +6029,11 @@ const SKILL_CAP_ABBR = {FOR:'Força',AGI:'Agilidade',RES:'Resistência',PRE:'Pre
 const SKILL_LEVELS = ['Destreinado','Discente','Sênior','Veterano','Mestre'];
 const SKILL_UNKNOWN = 'Desconhecido';   /* padrão: o jogador ainda não tem a perícia → nenhum dado é rolado (lvl = -1) */
 const DEFAULT_LEVEL_DICE = [4,6,8,10,12];   /* faces do dado de cada nível: Destreinado d4 … Mestre d12 */
+const EXTRA_RAW = [
+ ['Antropologia','INT PER',0],['Astrologia','INT PER',0],['Botânica','INT PER',1],['Contabilidade','INT',0],
+ ['Espionagem','INT PER AGI',0],['Farmacologia','INT COO',1],['Geologia','INT PER',1],['História','INT',0],
+ ['Liderança','INT PER',0],['Meteorologia','INT PER',0],['Zoologia','INT PER',0]
+];
 const DEFAULT_PERICIAS_RAW = [
  ['Acrobacia','AGI EQUI',0],['Adestramento','INT PER',0],['Artes','INT COO',0],
  ['Atletismo','FOR AGI RES VIT',0],['Atualidades','INT',0],['Ciências','INT',1],['Crime','AGI FLE',0],
@@ -6046,18 +6051,26 @@ const DEFAULT_PERICIAS_RAW = [
  ['Toxicologia','INT COO',1],['Camuflagem','PER AGI',0],['Mecânica','INT COO',1],['Esgrima','AGI COO PRE',0],
  ['Primeiros Socorros','INT COO',1],['Armadilhas','INT COO PER',1],['Ritualística','INT',1],
  ['Disfarce','INT COO',1],['Negociação','INT PER',0],['Escalada','FOR AGI EQUI',0],
- ['Astralidade','PER INT',0],['Engenharia','INT',1]
+ ['Astralidade','PER INT',0],['Engenharia','INT',1],
+ ...EXTRA_RAW
 ];
 function skillSlug(n){
     return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'pericia';
 }
 const DEFAULT_PERICIAS = DEFAULT_PERICIAS_RAW.map(([name,caps,kit])=>({id:skillSlug(name),name,caps:caps.split(' '),kit:!!kit}));
+const EXTRA_PERICIAS = EXTRA_RAW.map(([name,caps,kit])=>({id:skillSlug(name),name,caps:caps.split(' '),kit:!!kit}));
 let skillCfg = null;
 
 function subscribeSkillList(){
     try{
         onValue(ref(db,'skillConfig'), snap=>{
             skillCfg = snap.val();
+            /* migração única (Mestre): acrescenta as perícias adicionais novas à lista já salva no Firebase */
+            if(isMaster && skillCfg && skillCfg.init && !skillCfg.extraV1){
+                const cur = getSkillList().map(s=>({id:s.id,name:s.name,caps:s.caps,kit:!!s.kit}));
+                const have = new Set(cur.map(s=>s.id));
+                update(ref(db), {'skillConfig/list':cur.concat(EXTRA_PERICIAS.filter(s=>!have.has(s.id))),'skillConfig/extraV1':true}).catch(()=>{});
+            }
             if(isMaster && !skillCfg){
                 set(ref(db,'skillConfig'), {init:true, list:DEFAULT_PERICIAS, levelDice:DEFAULT_LEVEL_DICE}).catch(()=>{});
             }
@@ -17729,10 +17742,14 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)docum
 #san-layer .san-vig{position:absolute;inset:0;opacity:0;transition:opacity 3s;background:radial-gradient(ellipse at center,transparent 45%,rgba(40,0,0,.55) 80%,rgba(0,0,0,.9))}
 html[data-san="2"] #san-layer .san-vig{opacity:.35}html[data-san="1"] #san-layer .san-vig{opacity:.65}html[data-san="0"] #san-layer .san-vig{opacity:.9;animation:sanPulse 4s ease-in-out infinite}
 @keyframes sanPulse{50%{opacity:.6}}
-.san-w{position:absolute;font-family:'IM Fell English',Georgia,serif;color:#e9dccb;text-shadow:0 0 12px rgba(200,0,0,.8);letter-spacing:.15em;opacity:0;white-space:normal;max-width:60vw;animation:sanW var(--d,5s) ease-in-out forwards;will-change:opacity,transform}
+.san-w{position:absolute;font-family:'IM Fell English',Georgia,serif;color:var(--c,#e9dccb);text-shadow:0 0 12px var(--g,rgba(200,0,0,.8)),0 0 2px #000,1px 1px 3px rgba(0,0,0,.7);letter-spacing:.15em;opacity:0;white-space:normal;max-width:60vw;animation:sanW var(--d,5s) ease-in-out forwards;will-change:opacity,transform}
 @keyframes sanW{0%{opacity:0;transform:translate(0,0) scale(.96);filter:blur(4px)}20%{opacity:var(--o,.5);filter:blur(0)}75%{opacity:var(--o,.5)}100%{opacity:0;transform:translate(var(--dx,0),-14px) scale(1.04);filter:blur(5px)}}
 .san-w.g{animation-name:sanW,sanGl;animation-duration:var(--d,5s),.18s;animation-iteration-count:1,8}
 @keyframes sanGl{50%{transform:translate(3px,-1px) skewX(8deg);color:#ff3b3b}}
+.san-w.t{animation-name:sanW,sanTr;animation-duration:var(--d,5s),.1s;animation-iteration-count:1,infinite}
+@keyframes sanTr{25%{margin:-2px 0 0 2px}50%{margin:2px 0 0 -2px}75%{margin:1px 0 0 2px}}
+.san-w.b{text-shadow:0 2px 0 #7a0000,0 6px 6px #4a0000,0 0 14px var(--g,#a00),0 0 2px #000}
+.san-w.s{letter-spacing:.35em;filter:blur(.6px)}
 .san-s{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;animation:sanS var(--d,.7s) steps(1,end) forwards}
 .san-s img,.san-s svg{max-width:92vw;max-height:92vh;object-fit:contain;filter:contrast(1.4) brightness(.9)}
 @keyframes sanS{0%{opacity:1}12%{opacity:.2}18%{opacity:1}85%{opacity:1}100%{opacity:0}}
@@ -17746,6 +17763,14 @@ html.perf-min .san-w{filter:none!important}
 #san-master .san-imgs div{position:relative;width:74px;height:74px;border-radius:8px;background:#000 center/cover;border:1px solid rgba(255,255,255,.15)}
 #san-master .san-imgs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;font-size:12px}
 #san-master table{width:100%;border-collapse:collapse;font-size:.8rem}#san-master td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+#san-master h4{margin:14px 0 4px;font-size:.95rem}
+#san-master .san-p{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;margin:6px 0;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.03)}
+#san-master .san-p input[type=text]{flex:1 1 220px;min-width:140px}
+#san-master .san-p input[type=color],#san-master .san-row input[type=color]{width:38px;height:30px;padding:0;border:0;background:none;cursor:pointer}
+#san-master .san-p input[type=number],#san-master .san-cad input[type=number]{width:64px}
+#san-master .san-p label,#san-master .san-cad label{font-size:.78rem;display:inline-flex;gap:4px;align-items:center}
+#san-master .san-p select{max-width:140px}
+#san-master small.hint{display:block;opacity:.65;margin:2px 0 6px}
 </style>
 <script type="module" id="sanidade">
 /* SANIDADE (CP = Pontos de Consciência): quanto menor o CP do jogador, mais palavras e sustos aparecem.
@@ -17767,21 +17792,43 @@ let CFG={},LV=4,T1=0,T2=0,lastPush=0,un=null;
 const layer=()=>{let l=$("#san-layer");if(!l){l=document.createElement("div");l.id="san-layer";l.innerHTML='<div class="san-vig"></div>';document.body.appendChild(l)}return l};
 const me=()=>isM()?null:window.dcMyChar?.();
 const cpOf=id=>{const t=$(`#${id}-cp`)?.firstChild?.textContent||"";const n=parseInt(t);return isNaN(n)?100:n};
-const words=()=>{const w=(CFG.words||"").split("\n").map(x=>x.trim()).filter(Boolean);return CFG.auto===false?(w.length?w:AUTO_W):w.concat(AUTO_W)};
+const legacy=()=>(CFG.words||"").split("\n").map(x=>x.trim()).filter(Boolean);
+const num=(v,d)=>{v=parseFloat(v);return isFinite(v)?v:d};
+const PH=()=>{const a=CFG.phrases,l=Array.isArray(a)?a:Object.values(a||{});return l.filter(p=>p&&typeof p.t==="string"&&p.t.trim())};
+const CAD=()=>{const c=CFG.cad||{};return{start:num(c.start,75),s1:num(c.s1,30),s2:num(c.s2,55),f1:num(c.f1,3),f2:num(c.f2,7)}};
+const startEff=()=>Math.max(CAD().start,...PH().map(p=>num(p.cp,75)));
+/* escolhe a próxima frase: as do Mestre (só as que já "liberaram" naquele CP, com peso) + as automáticas */
+function pickEntry(cp){const P=PH(),el=P.filter(p=>cp<num(p.cp,75)),lw=legacy();
+  if(el.length&&(CFG.auto===false||Math.random()<.65)){const pool=[];el.forEach(p=>{for(let i=0;i<Math.max(1,num(p.w,2));i++)pool.push(p)});const p=rnd(pool);return{t:p.t,c:p.c,s:p.s,fx:p.fx,pos:p.pos}}
+  if(CFG.auto===false){if(lw.length)return{t:rnd(lw)};return P.length?null:{t:rnd(AUTO_W)}}
+  if(cp>=CAD().start)return null;
+  return{t:rnd(lw.concat(AUTO_W))}}
 const imgs=()=>{const m=Object.values(CFG.imgs||{});return CFG.auto===false&&m.length?m.map(u=>({u})):m.map(u=>({u})).concat(CFG.auto===false?[]:AUTO_I.map(s=>({s})))};
 const rnd=a=>a[Math.random()*a.length|0];
-function word(txt){const l=layer();if(l.childElementCount>8)return;const w=document.createElement("div");w.className="san-w"+(LV<=2&&Math.random()<.4?" g":"");w.textContent=txt||rnd(words());
-  const big=LV<=1&&Math.random()<.3;w.style.cssText=`left:${4+Math.random()*44}%;top:${8+Math.random()*80}%;font-size:${big?2.6:1+Math.random()*.8}rem;--o:${LV===0?.85:LV===1?.7:.45};--d:${4+Math.random()*3}s;--dx:${(Math.random()-.5)*40}px`;
-  l.appendChild(w);setTimeout(()=>w.remove(),8000)}
+const SZ={p:1,m:1.6,g:2.6,x:4.2},ZONES=[];for(let r=0;r<4;r++)for(let c=0;c<3;c++)ZONES.push({r,c});let lastZ=[];
+/* sorteia uma região da tela (grade 3×4) evitando repetir as últimas, para as frases surgirem em lugares diferentes */
+function zone(pos){let z=ZONES.filter(z=>!pos||(pos==="top"&&z.r===0)||(pos==="mid"&&(z.r===1||z.r===2))||(pos==="bot"&&z.r===3)||(pos==="left"&&z.c===0)||(pos==="right"&&z.c===2));
+  let f=z.filter(x=>!lastZ.includes(x));if(!f.length)f=z;const p=rnd(f);lastZ.push(p);if(lastZ.length>5)lastZ.shift();return p}
+function word(o){o=typeof o==="string"?{t:o}:(o||{});if(!o.t){const id=me();o=id?pickEntry(cpOf(id)):null;if(!o)return}
+  const l=layer();if(l.childElementCount>8)return;const w=document.createElement("div"),fx=o.fx||"";
+  w.className="san-w"+(fx==="glitch"||(!fx&&LV<=2&&Math.random()<.4)?" g":"")+(fx==="tremor"?" t":"")+(fx==="sangue"?" b":"")+(fx==="sussurro"?" s":"");w.textContent=String(o.t).slice(0,90);
+  const z=zone(o.pos),left=Math.min(70,3+z.c*30+Math.random()*22),top=6+z.r*22+Math.random()*14,big=LV<=1&&Math.random()<.3,fs=SZ[o.s]||(big?2.6:1+Math.random()*.8),hasC=/^#[0-9a-f]{6}$/i.test(o.c||"");
+  const op=fx==="sussurro"?.35:Math.max(hasC?.6:0,LV===0?.85:LV===1?.7:.45),dur=fx==="sussurro"?7+Math.random()*3:4+Math.random()*3;
+  w.style.cssText=`left:${left}%;top:${top}%;max-width:${97-left}vw;font-size:${fs}rem;--o:${op};--d:${dur}s;--dx:${(Math.random()-.5)*40}px`;
+  if(hasC){w.style.setProperty("--c",o.c);w.style.setProperty("--g",o.c)}
+  l.appendChild(w);setTimeout(()=>w.remove(),dur*1000+600)}
 function scare(it){const l=layer();if(l.querySelector(".san-s"))return;it=it||rnd(imgs());if(!it)return;const s=document.createElement("div");s.className="san-s";s.style.setProperty("--d",(.5+Math.random()*.5)+"s");
   if(it.u){const im=new Image();im.src=it.u;s.appendChild(im)}else s.innerHTML=it.s;l.appendChild(s);
   if(!matchMedia("(prefers-reduced-motion:reduce)").matches){R.classList.add("san-shake");setTimeout(()=>R.classList.remove("san-shake"),400)}
   try{navigator.vibrate?.(120)}catch{}setTimeout(()=>s.remove(),1100)}
 /* agenda: intervalos dependem do nível; nada roda continuamente */
-const WI={3:[30,55],2:[12,25],1:[6,13],0:[3,7]},SI={1:[70,140],0:[30,70]};
+const SI={1:[70,140],0:[30,70]};
 const wait=([a,b])=>(a+Math.random()*(b-a))*1000;
-function schedule(){clearTimeout(T1);clearTimeout(T2);if(CFG.on===false||LV>=4)return;
-  if(WI[LV])T1=setTimeout(function f(){if(!document.hidden)word();T1=setTimeout(f,wait(WI[LV]))},wait(WI[LV])*.4);
+/* cadência: o intervalo encolhe suavemente do "início" (CP = limite) até o "mínimo" (CP 0%) */
+function interval(cp){const c=CAD(),t=Math.min(1,Math.max(0,(c.start-cp)/Math.max(1,c.start))),M=(a,b)=>a+(b-a)*t;let lo=M(c.s1,c.f1),hi=M(c.s2,c.f2);lo=Math.max(1,lo);return[lo,Math.max(lo,hi)]}
+function wnext(first){clearTimeout(T1);if(CFG.on===false)return;const id=me();if(!id){T1=setTimeout(wnext,4000);return}const cp=cpOf(id);if(cp>=startEff()){T1=setTimeout(wnext,3000);return}
+  T1=setTimeout(()=>{const i2=me();if(i2&&!document.hidden&&cpOf(i2)<startEff())word();wnext()},wait(interval(cp))*(first?.4:1))}
+function schedule(){clearTimeout(T1);clearTimeout(T2);if(CFG.on===false)return;wnext(true);
   if(SI[LV])T2=setTimeout(function g(){if(!document.hidden)scare();T2=setTimeout(g,wait(SI[LV]))},wait(SI[LV]))}
 function check(){const id=me();let lv=4;if(id&&CFG.on!==false){const cp=cpOf(id);lv=cp<=0?0:cp<25?1:cp<50?2:cp<75?3:4}
   if(lv!==LV){const worse=lv<LV||LV<0;LV=lv;if(lv<4)R.dataset.san=lv;else delete R.dataset.san;layer();schedule();if(worse&&lv<=2)setTimeout(()=>word(),800)}}
@@ -17789,26 +17836,50 @@ addEventListener("pa-char",()=>setTimeout(check,50));setInterval(check,3000);
 /* ── painel do Mestre ── */
 function shrink(file,cb){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,720/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.78))};im.src=fr.result};fr.readAsDataURL(file)}
 const chars=()=>[...document.querySelectorAll("#char-slots .tab-content")].filter(s=>s.id).map(s=>({id:s.id,n:s.querySelector(".char-header h2")?.textContent||s.id}));
+let DR=null,DC=null,DIRTY=false,MCOL="#e9dccb";
+const FX=[["","Normal"],["tremor","Tremer"],["glitch","Glitch"],["sangue","Sangrar"],["sussurro","Sussurro"]],POSL=[["","Qualquer lugar"],["top","Topo"],["mid","Centro"],["bot","Base"],["left","Esquerda"],["right","Direita"]],SZL=[["","Tamanho variado"],["p","Pequena"],["m","Média"],["g","Grande"],["x","Gigante"]],WL=[[1,"Rara"],[2,"Normal"],[4,"Frequente"],[7,"Constante"]];
+const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${String(k)===String(v??"")?" selected":""}>${n}</option>`).join("");
+const normP=p=>({t:String(p.t||"").slice(0,90),c:/^#[0-9a-f]{6}$/i.test(p.c||"")?p.c:"#e9dccb",cp:Math.min(200,Math.max(1,Math.round(num(p.cp,75)))),w:[1,2,4,7].includes(+p.w)?+p.w:2,s:["p","m","g","x"].includes(p.s)?p.s:"",fx:["tremor","glitch","sangue","sussurro"].includes(p.fx)?p.fx:"",pos:["top","mid","bot","left","right"].includes(p.pos)?p.pos:""});
+const rowH=(p,i)=>`<div class="san-p" data-i="${i}"><input type="text" data-f="t" maxlength="90" placeholder="Frase ou palavra" value="${esc(p.t)}"><input type="color" data-f="c" value="${esc(p.c)}" title="Cor"><label>CP abaixo de <input type="number" data-f="cp" min="1" max="200" value="${p.cp}">%</label><select data-f="w" title="Frequência desta frase">${opt(WL,p.w)}</select><select data-f="s">${opt(SZL,p.s)}</select><select data-f="fx" title="Efeito">${opt(FX,p.fx)}</select><select data-f="pos" title="Onde aparece">${opt(POSL,p.pos)}</select><button data-s="ptest" title="Ver como fica">Prévia</button><button data-s="pdel" title="Remover">✕</button></div>`;
 function panel(){const m=$("#master");if(!isM()||!m||!m.querySelector(".master-section"))return;let b=$("#san-master");
   if(!b){b=document.createElement("div");b.id="san-master";b.className="dcmesa npx";const an=$("#npx-prel")||$("#npx-master");an?an.after(b):m.appendChild(b)}
-  const ta=b.querySelector("textarea");if(ta&&document.activeElement===ta)return;
+  const ae=document.activeElement;if(ae&&b.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))return;
+  if(!DIRTY||!DR){const P=PH();DR=(P.length?P:legacy().map(t=>({t}))).map(normP);DC=CAD()}
   const cs=chars(),im=Object.entries(CFG.imgs||{});
-  b.innerHTML=`<h3>Sanidade (CP)</h3><p class="sub">Quanto menor o CP do jogador, mais palavras surgem na tela e mais sustos aparecem. Abaixo de 75%: sussurros raros · abaixo de 50%: frequentes e distorcidos · abaixo de 25%: sustos com imagem · 0% ou menos: constante.</p>
+  const h=`<h3>Sanidade (CP)</h3><p class="sub">Quanto menor o CP do jogador, mais palavras surgem na tela e mais sustos aparecem. Abaixo de 75%: sussurros raros · abaixo de 50%: frequentes e distorcidos · abaixo de 25%: sustos com imagem · 0% ou menos: constante.</p>
   <div class="san-row"><label><input type="checkbox" data-s="on"${CFG.on!==false?" checked":""}> Efeitos ligados</label><label><input type="checkbox" data-s="auto"${CFG.auto!==false?" checked":""}> Usar também palavras e imagens automáticas</label></div>
-  <label>Suas palavras (uma por linha)<textarea data-s="words" placeholder="ex.: o farol ainda brilha&#10;ela nunca voltou">${esc(CFG.words||"")}</textarea></label><div class="san-row"><button data-s="savew">Salvar palavras</button></div>
+  <h4>Cadência das palavras</h4>
+  <div class="san-row san-cad"><label>Começam abaixo de CP <input type="number" data-c="start" min="1" max="200" value="${DC.start}">%</label><label>Intervalo no início <input type="number" data-c="s1" min="1" value="${DC.s1}">–<input type="number" data-c="s2" min="1" value="${DC.s2}"> s</label><label>Intervalo com CP 0% <input type="number" data-c="f1" min="1" value="${DC.f1}">–<input type="number" data-c="f2" min="1" value="${DC.f2}"> s</label></div>
+  <small class="hint">Entre o limite e o CP 0% o intervalo vai diminuindo aos poucos, então a cadência aumenta conforme o CP cai. Cada frase ainda tem o seu próprio "CP abaixo de": ela só entra no sorteio depois que o jogador cair abaixo desse valor.</small>
+  <h4>Suas frases e palavras</h4>
+  <div class="san-phs">${DR.map(rowH).join("")||'<small style="opacity:.6">Nenhuma frase sua — só as automáticas.</small>'}</div>
+  <div class="san-row"><button data-s="padd">+ Adicionar frase</button><button data-s="psave">Salvar frases e cadência</button></div>
   <div>Suas imagens de susto:</div><div class="san-imgs">${im.map(([k,u])=>`<div style="background-image:url('${u}')"><button data-s="idel" data-k="${k}" title="Remover">✕</button></div>`).join("")||'<small style="opacity:.6">Nenhuma — só as automáticas.</small>'}</div>
   <div class="san-row"><button data-s="iadd">+ Adicionar imagem</button></div>
-  <table>${cs.map(c=>{const v=cpOf(c.id);return `<tr><td>${esc(c.n)}</td><td>CP ${v}%</td><td><button data-s="pw" data-c="${c.id}">Enviar palavra</button> <button data-s="ps" data-c="${c.id}">Enviar susto</button></td></tr>`}).join("")}</table>`}
+  <div class="san-row"><label>Cor do envio manual <input type="color" data-m="pcol" value="${MCOL}"></label></div>
+  <table>${cs.map(c=>{const v=cpOf(c.id);return `<tr><td>${esc(c.n)}</td><td>CP ${v}%</td><td><button data-s="pw" data-c="${c.id}">Enviar palavra</button> <button data-s="ps" data-c="${c.id}">Enviar susto</button></td></tr>`}).join("")}</table>`;
+  if(b.dataset.h===h)return;b.dataset.h=h;b.innerHTML=h}
+const redraw=()=>{const b=$("#san-master");if(b)b.dataset.h="";panel()};
+document.addEventListener("input",e=>{const t=e.target;if(!isM()||!t.closest?.("#san-master"))return;
+  if(t.dataset.f){const i=+t.closest(".san-p").dataset.i;if(!DR||!DR[i])return;DR[i][t.dataset.f]=t.type==="number"?num(t.value,0):t.value;DIRTY=true}
+  else if(t.dataset.c&&DC){DC[t.dataset.c]=num(t.value,0);DIRTY=true}
+  else if(t.dataset.m==="pcol")MCOL=t.value});
 document.addEventListener("click",e=>{const b=e.target.closest("#san-master [data-s]");if(!b||!isM())return;const a=b.dataset.s,w=e=>alert("Sem permissão (regras do Firebase).");
-  if(a==="savew")update(ref(db,"settings/sanity"),{words:$('#san-master [data-s="words"]').value.slice(0,4000)}).then(()=>b.textContent="✓ Salvo").catch(w);
+  if(a==="padd"){if(DR.length>=40)return alert("Máximo de 40 frases.");DR.push(normP({t:"",cp:75}));DIRTY=true;redraw()}
+  if(a==="pdel"){DR.splice(+b.closest(".san-p").dataset.i,1);DIRTY=true;redraw()}
+  if(a==="ptest"){const p=normP(DR[+b.closest(".san-p").dataset.i]);if(p.t)word(p)}
+  if(a==="psave"){const P=DR.map(normP).filter(p=>p.t.trim()).slice(0,40),c=DC,s1=Math.max(1,num(c.s1,30)),f1=Math.max(1,num(c.f1,3));
+    update(ref(db,"settings/sanity"),{phrases:P.length?P:null,words:"",cad:{start:Math.min(200,Math.max(1,Math.round(num(c.start,75)))),s1,s2:Math.max(s1,num(c.s2,55)),f1,f2:Math.max(f1,num(c.f2,7))}}).then(()=>{DIRTY=false;b.textContent="✓ Salvo"}).catch(w)}
   if(a==="iadd"){const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=()=>{if(i.files[0])shrink(i.files[0],u=>set(ref(db,"settings/sanity/imgs/i"+Date.now().toString(36)),u).catch(w))};i.click()}
   if(a==="idel"&&confirm("Remover esta imagem?"))set(ref(db,"settings/sanity/imgs/"+b.dataset.k),null).catch(w);
-  if(a==="pw"){const t=(prompt("Palavra/frase que vai aparecer na tela do jogador:")||"").trim().slice(0,80);if(t)set(ref(db,"settings/sanity/push/"+b.dataset.c),{ts:Date.now(),word:t}).catch(w)}
+  if(a==="pw"){const raw=prompt("Frase/palavra para a tela do jogador (deixe vazio para sortear uma das suas frases salvas):");if(raw===null)return;const t=raw.trim().slice(0,90),P=PH();let pl;
+    if(t)pl={word:t,color:MCOL};else if(P.length){const p=normP(rnd(P));pl={word:p.t,color:p.c,size:p.s,fx:p.fx,pos:p.pos}}else return alert("Digite uma frase ou salve algumas frases primeiro.");
+    set(ref(db,"settings/sanity/push/"+b.dataset.c),{ts:Date.now(),...pl}).catch(w)}
   if(a==="ps"){const ks=Object.keys(CFG.imgs||{});const k=ks.length&&confirm("OK = uma das suas imagens (aleatória) · Cancelar = imagem automática")?ks[Math.random()*ks.length|0]:"";set(ref(db,"settings/sanity/push/"+b.dataset.c),{ts:Date.now(),img:k||"auto"}).catch(w)}});
 document.addEventListener("change",e=>{const t=e.target.closest?.("#san-master [data-s]");if(!t||!isM()||t.type!=="checkbox")return;update(ref(db,"settings/sanity"),{[t.dataset.s]:t.checked}).catch(()=>alert("Sem permissão."))});
 onAuthStateChanged(auth,u=>{if(un){un();un=null}if(!u){CFG={};LV=4;delete R.dataset.san;schedule();return}
   un=onValue(ref(db,"settings/sanity"),s=>{CFG=s.val()||{};LV=-1;check();panel();
-    const id=me(),p=id&&CFG.push?.[id];if(p&&p.ts>lastPush&&Date.now()-p.ts<20000){lastPush=p.ts;if(p.word)word(p.word);else scare(p.img&&p.img!=="auto"&&CFG.imgs?.[p.img]?{u:CFG.imgs[p.img]}:{s:rnd(AUTO_I)})}else if(p)lastPush=Math.max(lastPush,p.ts)},()=>{})});
+    const id=me(),p=id&&CFG.push?.[id];if(p&&p.ts>lastPush&&Date.now()-p.ts<20000){lastPush=p.ts;if(p.word)word({t:p.word,c:p.color,s:p.size,fx:p.fx,pos:p.pos});else scare(p.img&&p.img!=="auto"&&CFG.imgs?.[p.img]?{u:CFG.imgs[p.img]}:{s:rnd(AUTO_I)})}else if(p)lastPush=Math.max(lastPush,p.ts)},()=>{})});
 setInterval(()=>{if(isM())panel()},4000);
 </script>
 <style id="abyss-blood-css">
