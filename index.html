@@ -893,6 +893,11 @@
         .tree-description { margin-top: 28px; padding: 18px; background: rgba(255,107,129,0.04); border-radius: 10px; border-left: 3px solid rgba(255,107,129,0.4); }
         .tree-desc-title { color: var(--physical); font-size: 0.78rem; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px; }
         .tree-desc-text { color: #888; font-size: 0.82rem; line-height: 1.6; font-family: 'IM Fell English', serif; }
+        .cap-legend { margin: 6px auto 14px; max-width: 860px; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
+        .cap-legend-title { color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; text-align: center; }
+        .cap-legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }
+        .cap-legend-item { display: flex; align-items: baseline; gap: 6px; font-size: 0.82rem; color: var(--text); }
+        .cap-legend-item b { color: var(--accent-light); font-weight: 700; letter-spacing: 1px; min-width: 3.2em; }
 
         .gallery-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 18px; }
         .gallery-item { position: relative; background: var(--glass); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1); animation: galleryItemIn 0.4s cubic-bezier(0.16,1,0.3,1) both; }
@@ -10846,6 +10851,7 @@ function buildCharHTML(id){
                 <div class="tree-header"><span>Árvore de Capacidades Físicas</span><div class="tree-total" id="${id}-total-cap">Total: 0</div></div>
                 <div class="capacity-mod"><label>Modificador:</label><input type="number" id="mod-${id}-cap" value="1" min="1"><small style="color:#555;font-size:0.75rem;margin-left:6px;">pts/clique</small></div>
                 <div class="cap-hex-wrap" id="${id}-capacities-grid"></div>
+                <div class="cap-legend"><div class="cap-legend-title">Legenda das Capacidades</div><div class="cap-legend-grid"><div class="cap-legend-item"><b>FOR</b><span>Força</span></div><div class="cap-legend-item"><b>AGI</b><span>Agilidade</span></div><div class="cap-legend-item"><b>RES</b><span>Resistência</span></div><div class="cap-legend-item"><b>PRE</b><span>Precisão</span></div><div class="cap-legend-item"><b>VIT</b><span>Vitalidade</span></div><div class="cap-legend-item"><b>FLE</b><span>Flexibilidade</span></div><div class="cap-legend-item"><b>PER</b><span>Percepção</span></div><div class="cap-legend-item"><b>COO</b><span>Coordenação</span></div><div class="cap-legend-item"><b>EQUI</b><span>Equilíbrio</span></div><div class="cap-legend-item"><b>INT</b><span>Intelecto</span></div></div></div>
                 <div class="tree-grid" id="${id}-capacities-extra"></div>
                 <div class="custom-bars-container extras-container" style="margin-top:16px;">
                     <div class="custom-bars-header">
