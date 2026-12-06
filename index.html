@@ -3794,6 +3794,16 @@ html body #hbt-icon{bottom:auto!important;left:12px!important;top:calc(64px + en
 .sk-table tr.sk-unknown-row td{color:#777}
 .sk-table tr.sk-unknown-row .sk-sel:disabled,.sk-table tr.sk-unknown-row .sk-bonus:disabled{opacity:.4;cursor:not-allowed}
 .sk-table tr.sk-unknown-row .sk-dice{color:#555}
+.skills-list.sk-split{max-height:none;overflow:visible;padding-right:0}
+.sk-section-title{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--accent-light);font-family:'Cinzel',serif;font-size:0.8rem;letter-spacing:1px;text-transform:uppercase}
+.sk-count{background:rgba(255,255,255,0.08);color:#ddd;border-radius:10px;padding:1px 8px;font-size:0.7rem;letter-spacing:0;font-family:inherit}
+.sk-owned .sk-wrap{border-color:rgba(179,0,0,0.45)}
+.sk-empty{padding:14px;border:1px dashed rgba(255,255,255,0.15);border-radius:9px;color:#888;font-size:0.8rem;text-align:center}
+details.sk-others{margin-top:6px}
+details.sk-others>summary{cursor:pointer;list-style:none;user-select:none}
+details.sk-others>summary::-webkit-details-marker{display:none}
+details.sk-others>summary::before{content:'▸';display:inline-block;transition:transform .15s}
+details.sk-others[open]>summary::before{transform:rotate(90deg)}
 .sk-admin{background:rgba(0,0,0,0.3);border:1px solid rgba(167,128,255,0.25);border-radius:9px;padding:12px;margin-bottom:14px}
 .sk-admin h3{color:#a780ff;font-size:0.85rem;margin-bottom:10px}
 .sk-admin-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -6094,8 +6104,8 @@ function skillCalc(id, s, c){
 function buildSkillTable(id, c, admin){
     const list = getSkillList(), lb = getLevelDice();
     if(!list.length) return '<div class="empty-message">Nenhuma perícia cadastrada.</div>';
-    const rows = list.map(s=>{
-        const r = skillCalc(id, s, c);
+    const calc = list.map(s=>({s, r:skillCalc(id, s, c)}));
+    const row = ({s, r})=>{
         const dis = r.unknown ? 'disabled' : '';
         const capCell = r.opts.length>1
             ? `<select class="sk-sel" ${dis} onchange="setSkillProg('${id}','${s.id}','cap',this.value)">${r.opts.map(o=>`<option value="${o.ab}" ${r.sel&&o.ab===r.sel.ab?'selected':''}>${o.ab} (${o.val})</option>`).join('')}</select>`
@@ -6112,11 +6122,24 @@ function buildSkillTable(id, c, admin){
             <td><input type="number" class="sk-bonus" value="${r.bonus}" ${dis} onchange="setSkillProg('${id}','${s.id}','bonus',this.value)"></td>
             <td>${kitCell}</td>
             <td class="sk-dice">${r.text}</td></tr>`;
-    }).join('');
-    return `<div class="sk-wrap"><table class="sk-table"><thead><tr><th>Perícia</th><th>Capacidade</th><th>Treinamento</th><th>Bônus</th><th>Kit</th><th>Dado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    };
+    const table = items => `<div class="sk-wrap"><table class="sk-table"><thead><tr><th>Perícia</th><th>Capacidade</th><th>Treinamento</th><th>Bônus</th><th>Kit</th><th>Dado</th></tr></thead><tbody>${items.map(row).join('')}</tbody></table></div>`;
+    /* perícias escolhidas (nível ≥ Destreinado) ficam numa seção própria, sempre visível; as demais ficam numa seção recolhível */
+    const owned  = calc.filter(x=>!x.r.unknown);
+    const others = calc.filter(x=>x.r.unknown);
+    const open = (window.skOpen||{})[id] !== false;
+    return `<div class="sk-section sk-owned">
+        <div class="sk-section-title">Perícias Escolhidas <span class="sk-count">${owned.length}</span></div>
+        ${owned.length ? table(owned) : '<div class="sk-empty">Nenhuma perícia escolhida ainda. Defina o treinamento de uma perícia em “Demais Perícias” e ela aparecerá aqui.</div>'}
+    </div>
+    <details class="sk-section sk-others" ${open?'open':''} ontoggle="(window.skOpen=window.skOpen||{})['${id}']=this.open">
+        <summary class="sk-section-title">Demais Perícias <span class="sk-count">${others.length}</span></summary>
+        ${others.length ? table(others) : '<div class="sk-empty">Todas as perícias já foram escolhidas.</div>'}
+    </details>`;
 }
 function loadSkills(id, c){
     const list = document.getElementById(id+'-skills-list'); if(!list) return;
+    list.classList.add('sk-split');
     list.innerHTML = buildSkillTable(id, c, isMaster);
     renderSkillAdmin(id, false);
 }
