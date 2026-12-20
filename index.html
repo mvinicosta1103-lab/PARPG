@@ -2289,6 +2289,30 @@
         .catalog-description::-webkit-scrollbar { width: 3px; }
         .catalog-description::-webkit-scrollbar-thumb { background: rgba(255,80,80,0.3); border-radius: 3px; }
 
+        .catalog-description { max-height: 220px; white-space: normal; cursor: default; }
+        .desc-seg {
+            display: flex; flex-direction: column; gap: 4px;
+            padding: 5px 6px; margin-bottom: 4px;
+            border-radius: 6px; border: 1px solid rgba(255,80,80,0.14);
+            background: rgba(255,255,255,0.02);
+            font-style: italic;
+        }
+        .desc-seg-text { font-size: 0.68rem; line-height: 1.45; color: #c8b8b8; word-break: break-word; }
+        .desc-seg-btns { display: flex; gap: 4px; }
+        .seg-btn {
+            flex: 1; min-height: 26px; padding: 3px 4px;
+            font-family: 'Cinzel', serif; font-style: normal; font-size: 0.56rem; font-weight: 700; letter-spacing: 0.6px;
+            border-radius: 6px; cursor: pointer; transition: all 0.15s;
+            background: rgba(0,0,0,0.35); color: #999; border: 1px solid rgba(255,255,255,0.12);
+            touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+        }
+        .seg-btn.yes:hover, .seg-btn.yes.on { background: rgba(16,192,144,0.22); border-color: rgba(16,192,144,0.7); color: #10c090; }
+        .seg-btn.no:hover,  .seg-btn.no.on  { background: rgba(255,58,58,0.22); border-color: rgba(255,90,90,0.7); color: #ff7070; }
+        .desc-seg.is-yes { border-color: rgba(16,192,144,0.45); background: rgba(16,192,144,0.07); }
+        .desc-seg.is-no  { border-color: rgba(255,90,90,0.4); background: rgba(255,58,58,0.06); }
+        .desc-seg.is-no .desc-seg-text { text-decoration: line-through; color: #777; }
+        .desc-seg.is-yes .desc-seg-text { color: #bfeede; }
+
         .catalog-traits {
             margin-top: 8px;
             padding-top: 6px;
@@ -4658,6 +4682,7 @@ details.sk-others[open]>summary::before{transform:rotate(90deg)}
             <button type="button" class="pa-nav-btn" id="pa-open-search">Busca <kbd>Ctrl+K</kbd></button>
             <button type="button" class="pa-nav-btn" id="pa-open-chronicle" data-tab="sessions">Crônicas &amp; Compêndio</button>
             <button type="button" class="pa-nav-btn" id="pa-open-combat">Combate</button>
+            <button type="button" class="pa-nav-btn primary" id="pa-open-dice" title="Mesa de dados 3D">Dados 3D</button>
             <button type="button" class="pa-nav-btn primary" id="pa-open-mesa">Mesa 3D / 2D <kbd>Alt+M</kbd></button>
             <button type="button" class="pa-nav-btn" id="pa-open-help" title="Atalhos do teclado">Atalhos <kbd>?</kbd></button>
         </div>
@@ -8557,7 +8582,12 @@ window.creatureModBar = async function(id, barId, dir){
 function renderCreaturesPlayerView(charId){
     const container = document.getElementById(charId+'-criatures-content');
     if(!container) return;
+    const sc = {};
+    container.querySelectorAll('.catalog-description[data-cid]').forEach(el => { sc[el.dataset.cid] = el.scrollTop; });
+    const pageY = window.scrollY;
     container.innerHTML = buildCreaturesPlayerContent(charId);
+    container.querySelectorAll('.catalog-description[data-cid]').forEach(el => { if(sc[el.dataset.cid]) el.scrollTop = sc[el.dataset.cid]; });
+    if(Math.abs(window.scrollY - pageY) > 2) window.scrollTo(0, pageY);
 }
 
 function buildCreaturesPlayerContent(charId){
@@ -8660,6 +8690,35 @@ function buildActiveCreatureView(cr, creatureId, charId){
     </div>`;
 }
 
+function descSegments(text){
+    const t = String(text||'').replace(/\r/g,'').trim();
+    if(!t) return [];
+    let parts = t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    if(parts.length === 1){
+        const sent = parts[0].match(/[^.!?;]+[.!?;]*/g);
+        if(sent) parts = sent.map(x=>x.trim()).filter(Boolean);
+    }
+    const seen = {};
+    return parts.map(txt => {
+        let h = 0;
+        for(let i=0;i<txt.length;i++){ h = (h*31 + txt.charCodeAt(i)) | 0; }
+        let id = 'd' + (h>>>0).toString(36);
+        if(seen[id]){ seen[id]++; id += '_' + seen[id]; } else { seen[id] = 1; }
+        return { id, text: txt };
+    });
+}
+function markState(v){ return (v === true || v === 'no') ? 'no' : (v === 'yes' ? 'yes' : null); }
+function buildMarkRow(charId, cid, key, text, v){
+    const st = markState(v);
+    return `<div class="desc-seg ${st?'is-'+st:''}">
+        <div class="desc-seg-text">${escapeHtml(text)}</div>
+        <div class="desc-seg-btns">
+            <button type="button" class="seg-btn yes ${st==='yes'?'on':''}" onclick="event.stopPropagation();setCreatureMark('${charId}','${cid}','${key}','yes')">✓ É</button>
+            <button type="button" class="seg-btn no ${st==='no'?'on':''}" onclick="event.stopPropagation();setCreatureMark('${charId}','${cid}','${key}','no')">✕ NÃO É</button>
+        </div>
+    </div>`;
+}
+
 function buildCatalogView(charId, elims){
     const ids = Object.keys(creaturesData).filter(id => {
         const cr = creaturesData[id];
@@ -8672,7 +8731,7 @@ function buildCatalogView(charId, elims){
     const myTraits = creatureTraitsData[charId] || {};
     const html = `
         <div style="background:rgba(0,0,0,0.4);padding:12px 14px;border-radius:10px;margin-bottom:14px;border-left:3px solid rgba(255,80,80,0.5);font-family:'IM Fell English',serif;font-style:italic;font-size:0.78rem;color:#aaa;line-height:1.55;">
-            Clique numa criatura para marcá-la como <strong style="color:#ff7070;">eliminada</strong> das suspeitas (✕). Marque cada <strong style="color:#ff8080;">característica</strong> individualmente: se marcar todas, a criatura é <strong style="color:#ff5555;">descartada</strong> automaticamente.
+            Clique numa criatura para marcá-la como <strong style="color:#ff7070;">eliminada</strong> das suspeitas (✕). Em cada trecho da descrição e em cada <strong style="color:#ff8080;">característica</strong>, marque <strong style="color:#10c090;">É</strong> ou <strong style="color:#ff7070;">NÃO É</strong>. Se todas as características forem <strong style="color:#ff5555;">NÃO É</strong>, a criatura é descartada automaticamente.
         </div>
         <div class="catalog-grid">
             ${ids.map(id => {
@@ -8701,7 +8760,8 @@ function buildCatalogView(charId, elims){
                 const showActive = isActive && isRevealed;
                 const traits = Array.isArray(cr.traits) ? cr.traits : [];
                 const myMarks = myTraits[id] || {};
-                const allTraitsMarked = traits.length > 0 && traits.every(t => myMarks[t.id] === true);
+                const allTraitsMarked = traits.length > 0 && traits.every(t => markState(myMarks[t.id]) === 'no');
+                const segs = isRevealed ? descSegments(cr.description) : [];
                 const isDiscarded = allTraitsMarked;
                 const description = isRevealed ? (cr.description || '') : '';
 
@@ -8711,20 +8771,14 @@ function buildCatalogView(charId, elims){
                     <div class="catalog-name">${escapeHtml(displayName)}</div>
                     <div class="catalog-class">${escapeHtml(displayClass)}</div>
                     ${hpVisible ? `<div class="catalog-hp-mini ${animClass}"><div class="catalog-hp-mini-fill" style="width:${pct}%"></div></div>` : ''}
-                    ${description ? `<div class="catalog-description">${escapeHtml(description)}</div>` : ''}
+                    ${segs.length ? `<div class="catalog-description" data-cid="${id}" onclick="event.stopPropagation()">${segs.map(sg => buildMarkRow(charId, id, sg.id, sg.text, myMarks[sg.id])).join('')}</div>` : ''}
                     ${traits.length ? `
                         <div class="catalog-traits">
                             <div class="catalog-traits-title">
                                 <span>Características</span>
                                 ${Object.keys(myMarks).length ? `<button class="catalog-traits-clear-btn" onclick="event.stopPropagation();clearCreatureTraitMarks('${charId}','${id}')">Limpar</button>` : ''}
                             </div>
-                            ${traits.map(t => {
-                                const isMarked = myMarks[t.id] === true;
-                                return `<div class="catalog-trait-chip ${isMarked?'marked':''}" onclick="event.stopPropagation();toggleCreatureTraitMark('${charId}','${id}','${t.id}')">
-                                    <span class="trait-check">${isMarked?'✓':'○'}</span>
-                                    <span>${escapeHtml(t.label)}</span>
-                                </div>`;
-                            }).join('')}
+                            ${traits.map(t => buildMarkRow(charId, id, t.id, t.label, myMarks[t.id])).join('')}
                         </div>
                     ` : ''}
                 </div>`;
@@ -8771,6 +8825,27 @@ window.toggleCreatureTraitMark = async function(charId, creatureId, traitId){
         if(current){ await remove(ref(db, path)); }
         else { await set(ref(db, path), true); }
     }catch(e){ showStatus('Erro ao marcar característica', 'error'); }
+};
+
+window.setCreatureMark = async function(charId, creatureId, key, state){
+    const path = 'creatureTraits/'+charId+'/'+creatureId+'/'+key;
+    if(!creatureTraitsData[charId]) creatureTraitsData[charId] = {};
+    if(!creatureTraitsData[charId][creatureId]) creatureTraitsData[charId][creatureId] = {};
+    const cur = markState(creatureTraitsData[charId][creatureId][key]);
+    try{
+        if(cur === state){
+            delete creatureTraitsData[charId][creatureId][key];
+            renderCreaturesPlayerView(charId);
+            await remove(ref(db, path));
+        } else {
+            creatureTraitsData[charId][creatureId][key] = state;
+            renderCreaturesPlayerView(charId);
+            await set(ref(db, path), state);
+        }
+    }catch(e){
+        console.error(e);
+        showStatus('Erro ao marcar (verifique as regras do Firebase para creatureTraits)', 'error');
+    }
 };
 
 window.clearCreatureTraitMarks = async function(charId, creatureId){
@@ -19282,7 +19357,8 @@ function subscribeAll() {
       ST.combat = {
         round: Number(v.round) || 1,
         turn: Number(v.turn) || 0,
-        entries: Array.isArray(v.entries) ? v.entries : Object.values(v.entries || {})
+        entries: Array.isArray(v.entries) ? v.entries : Object.values(v.entries || {}),
+        noHp: v.noHp === true
       };
       lsSet("pa_fb_combat", ST.combat);
       const act = ST.combat.entries[ST.combat.turn];
@@ -19420,7 +19496,8 @@ function saveCombat() {
   const clean = {
     round: Math.max(1, Number(ST.combat.round) || 1),
     turn: Math.max(0, Number(ST.combat.turn) || 0),
-    entries: ST.combat.entries || []
+    entries: ST.combat.entries || [],
+    noHp: ST.combat.noHp === true
   };
   if (clean.entries.length && clean.turn >= clean.entries.length) clean.turn = 0;
   ST.combat = clean;
@@ -19465,6 +19542,7 @@ function renderCombatTab(body) {
         <button type="button" class="pa-nav-btn primary" id="pa-cb-next">Próximo Turno ▶</button>
         ${ST.isMaster ? `
           <button type="button" class="pa-nav-btn" id="pa-cb-sort">Ordenar Iniciativa</button>
+          <button type="button" class="pa-nav-btn ${c.noHp ? "primary" : ""}" id="pa-cb-nohp" title="Esconde HP e vida máxima: só iniciativa, furtividade e enganação">${c.noHp ? "✓ Só iniciativa" : "Só iniciativa"}</button>
           <button type="button" class="pa-nav-btn" id="pa-cb-import">Importar Tokens</button>
           <button type="button" class="pa-nav-btn primary" id="pa-cb-online">+ Jogadores online</button>
           <button type="button" class="pa-nav-btn" id="pa-cb-reset">Reiniciar</button>
@@ -19473,11 +19551,13 @@ function renderCombatTab(body) {
     </div>
 
     ${ST.isMaster ? `
-      <form id="pa-cb-add" class="pa-card" style="display:grid;grid-template-columns:2fr 90px 80px 80px auto;gap:8px;align-items:end;margin-bottom:14px;">
+      <form id="pa-cb-add" class="pa-card" style="display:grid;grid-template-columns:${c.noHp ? "2fr 90px auto" : "2fr 90px 80px 80px auto"};gap:8px;align-items:end;margin-bottom:14px;">
         <label style="font-size:0.68rem;color:#bbb;">Combatente<input id="pa-cb-nm" class="form-input" placeholder="Nome" required style="width:100%;margin-top:3px;"></label>
         <label style="font-size:0.68rem;color:#bbb;">Inic.<input id="pa-cb-in" type="number" class="form-input" value="10" style="width:100%;margin-top:3px;"></label>
+        ${c.noHp ? "" : `
         <label style="font-size:0.68rem;color:#bbb;">HP<input id="pa-cb-hp" type="number" class="form-input" value="30" style="width:100%;margin-top:3px;"></label>
         <label style="font-size:0.68rem;color:#bbb;">Máx.<input id="pa-cb-mx" type="number" class="form-input" value="30" style="width:100%;margin-top:3px;"></label>
+        `}
         <div style="display:flex;gap:5px;">
           <button type="button" class="pa-nav-btn" id="pa-cb-roll" title="Rolar 1d20">d20</button>
           <button type="submit" class="pa-nav-btn primary">Adicionar</button>
@@ -19508,12 +19588,12 @@ function renderCombatTab(body) {
                 <strong style="font-size:0.9rem;">${esc(e.name)}</strong>
                 ${isAct ? `<span style="font-size:0.64rem;color:#e2c286;letter-spacing:0.06em;text-transform:uppercase;">Turno Atual</span>` : ""}
               </div>
-              <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+              ${c.noHp ? "" : `<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
                 <div style="flex:1;max-width:190px;height:6px;border-radius:4px;background:rgba(255,255,255,0.1);overflow:hidden;">
                   <div style="width:${pct}%;height:100%;background:${pct > 45 ? "#ff4040" : "#ff8c00"};"></div>
                 </div>
                 <span style="font-size:0.72rem;color:#dcd4c4;">${e.hp ?? 0} / ${e.maxHp ?? 0} HP</span>
-              </div>
+              </div>`}
               ${ST.isMaster ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">${[["init","Iniciativa"],["stealth","Furtividade"],["deception","Enganação"]].map(([k, l]) =>
                 `<label style="font-size:0.66rem;color:#bbb;">${l}<input type="number" inputmode="numeric" class="form-input" data-cfield="${i}:${k}" value="${esc(e[k] ?? 0)}" style="display:block;width:82px;padding:4px 8px;margin-top:2px;"></label>`).join("")}</div>` : ""}
               ${conds || (ST.isMaster && ST.condAddId === i) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${conds}</div>` : ""}
@@ -19529,10 +19609,12 @@ function renderCombatTab(body) {
             <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;">
               ${e.tokId ? `<button type="button" class="pa-nav-btn" data-cfoc="${esc(e.tokId)}" style="padding:4px 8px;min-height:28px;" title="Focar na Mesa">Focar</button>` : ""}
               ${ST.isMaster ? `
+                ${c.noHp ? "" : `
                 <button type="button" class="pa-nav-btn" data-chp="${i}:-5" style="padding:4px 7px;min-height:28px;">-5</button>
                 <button type="button" class="pa-nav-btn" data-chp="${i}:-1" style="padding:4px 7px;min-height:28px;">-1</button>
                 <button type="button" class="pa-nav-btn" data-chp="${i}:1" style="padding:4px 7px;min-height:28px;">+1</button>
                 <button type="button" class="pa-nav-btn" data-chp="${i}:5" style="padding:4px 7px;min-height:28px;">+5</button>
+                `}
                 <button type="button" class="pa-nav-btn" data-cadd="${i}" style="padding:4px 8px;min-height:28px;">+Cond</button>
                 <button type="button" class="pa-nav-btn" data-crem="${i}" style="padding:4px 8px;min-height:28px;" aria-label="Remover">✕</button>
               ` : ""}
@@ -19833,8 +19915,10 @@ document.addEventListener("click", async e => {
     ST.combat.entries = [...(ST.combat.entries || [])].sort((a, b) => (Number(b.init) || 0) - (Number(a.init) || 0));
     ST.combat.turn = 0;
     saveCombat();
+  } else if (e.target.id === "pa-cb-nohp" && ST.isMaster) {
+    ST.combat.noHp = !ST.combat.noHp; saveCombat();
   } else if (e.target.id === "pa-cb-reset" && ST.isMaster) {
-    if (confirm("Limpar ordem de combate atual?")) { ST.combat = { round: 1, turn: 0, entries: [] }; saveCombat(); }
+    if (confirm("Limpar ordem de combate atual?")) { ST.combat = { round: 1, turn: 0, entries: [], noHp: ST.combat.noHp === true }; saveCombat(); }
   } else if (e.target.id === "pa-cb-roll") {
     const inp = document.getElementById("pa-cb-in");
     if (inp) inp.value = String(1 + Math.floor(Math.random() * 20));
@@ -19958,8 +20042,8 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     const nm = document.getElementById("pa-cb-nm").value.trim();
     const init = +document.getElementById("pa-cb-in").value || 0;
-    const hp = +document.getElementById("pa-cb-hp").value || 10;
-    const maxHp = Math.max(1, +document.getElementById("pa-cb-mx").value || hp || 10);
+    const hp = +document.getElementById("pa-cb-hp")?.value || 10;
+    const maxHp = Math.max(1, +document.getElementById("pa-cb-mx")?.value || hp || 10);
     if (!nm) return;
     ST.combat.entries.push({ id: "cb_" + Date.now(), name: nm, init, hp, maxHp, conds: [] });
     saveCombat();
@@ -20035,6 +20119,1284 @@ onAuthStateChanged(auth, u => {
   renderPresence();
   if (u) subscribeAll();
 });
+</script>
+<script type="module" id="dc-dice-module">
+import { getApps, getApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import { getDatabase, ref, get, push, update, set, query, limitToLast, onChildAdded } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+/* ═══ DICE CORE — geometria, física e leitura de resultado (sem DOM) ═══ */
+function makeDiceCore(THREE, CANNON) {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  /* circunraio alvo (unidades do mundo) por tipo de forma */
+  const RADIUS = { d4: 1.35, d6: 1.3, d8: 1.15, d10: 1.1, d12: 1.2, d20: 1.3, d24: 1.2, d30: 1.3 };
+  const SIDES = { d4: 4, d6: 6, d8: 8, d10: 10, d12: 12, d20: 20, d24: 24, d30: 30 };
+
+  /* normais das faces (a forma é a interseção dos semi-espaços n·x ≤ 1) */
+  function faceNormals(shape) {
+    const out = [];
+    const perms3 = (a, b, c) => [[a, b, c], [c, a, b], [b, c, a]];     // permutações cíclicas
+    const signs = (arr) => {
+      const r = [];
+      for (let m = 0; m < 8; m++) r.push(arr.map((v, i) => v * ((m >> i) & 1 ? -1 : 1)));
+      return r;
+    };
+    const uniq = (list) => {
+      const seen = new Set(), r = [];
+      for (const p of list) { const k = p.map(v => v.toFixed(5)).join(','); if (!seen.has(k)) { seen.add(k); r.push(p); } }
+      return r;
+    };
+    let pts = [];
+    switch (shape) {
+      case 'd4': pts = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]; break;
+      case 'd6': pts = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; break;
+      case 'd8': pts = signs([1, 1, 1]); break;
+      case 'd12': for (const p of perms3(0, 1, PHI)) pts.push(...signs(p)); pts = uniq(pts); break;
+      case 'd20':
+        pts = signs([1, 1, 1]);
+        for (const p of perms3(0, 1 / PHI, PHI)) pts.push(...signs(p));
+        pts = uniq(pts); break;
+      case 'd24': {
+        const k = 1 + Math.SQRT2;
+        for (const p of [[1, 1, k], [1, k, 1], [k, 1, 1]]) pts.push(...signs(p));
+        pts = uniq(pts); break;
+      }
+      case 'd30': {
+        for (const p of perms3(0, 0, PHI)) pts.push(...signs(p));
+        for (const p of perms3(0.5, PHI / 2, PHI * PHI / 2)) pts.push(...signs(p));
+        pts = uniq(pts); break;
+      }
+      case 'd10': {
+        /* trapezoedro pentagonal: 5 faces para cima + 5 para baixo, giradas 36° */
+        const phi = 0.7; // inclinação (ajustada p/ proporção de d10 real)
+        const c = Math.cos(phi), s = Math.sin(phi);
+        for (let k = 0; k < 5; k++) {
+          const a = k * 2 * Math.PI / 5, b = a + Math.PI / 5;
+          pts.push([c * Math.cos(a), s, c * Math.sin(a)]);
+          pts.push([c * Math.cos(b), -s, c * Math.sin(b)]);
+        }
+        break;
+      }
+    }
+    return pts.map(p => V(p[0], p[1], p[2]).normalize());
+  }
+
+  /* constrói o poliedro convexo a partir das normais */
+  function buildHull(normals, radius) {
+    const N = normals.length, verts = [];
+    const eps = 1e-6;
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) for (let k = j + 1; k < N; k++) {
+      const ni = normals[i], nj = normals[j], nk = normals[k];
+      const cjk = new THREE.Vector3().crossVectors(nj, nk);
+      const det = ni.dot(cjk);
+      if (Math.abs(det) < 1e-7) continue;
+      const x = cjk.clone()
+        .add(new THREE.Vector3().crossVectors(nk, ni))
+        .add(new THREE.Vector3().crossVectors(ni, nj))
+        .divideScalar(det);
+      let ok = true;
+      for (let m = 0; m < N; m++) if (normals[m].dot(x) > 1 + 1e-5) { ok = false; break; }
+      if (!ok) continue;
+      if (!verts.some(v => v.distanceToSquared(x) < 1e-8)) verts.push(x);
+    }
+    let maxR = 0; for (const v of verts) maxR = Math.max(maxR, v.length());
+    const sc = radius / maxR;
+    verts.forEach(v => v.multiplyScalar(sc));
+
+    const faces = normals.map((n, fi) => {
+      const idx = [];
+      verts.forEach((v, vi) => { if (Math.abs(n.dot(v) - sc) < 1e-4 * Math.max(1, sc)) idx.push(vi); });
+      const ref = Math.abs(n.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0);
+      const u = new THREE.Vector3().crossVectors(ref, n).normalize();
+      const w = new THREE.Vector3().crossVectors(n, u);
+      const c = new THREE.Vector3(); idx.forEach(i => c.add(verts[i])); c.divideScalar(idx.length);
+      idx.sort((a, b) => {
+        const pa = verts[a].clone().sub(c), pb = verts[b].clone().sub(c);
+        return Math.atan2(pa.dot(w), pa.dot(u)) - Math.atan2(pb.dot(w), pb.dot(u));
+      });
+      return { idx, normal: n.clone(), center: c, fi };
+    });
+    return { verts, faces, scale: sc };
+  }
+
+  /* rótulos: faces opostas somam constante */
+  function labelsFor(kind, sides) {
+    if (kind === 'd10' || kind === 'd100u') return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    if (kind === 'd100t') return [0, 10, 20, 30, 40, 50, 60, 70, 80, 90];
+    return Array.from({ length: sides }, (_, i) => i + 1);
+  }
+
+  const defCache = {};
+  /* kind: d4 d6 d8 d10 d12 d20 d24 d30 d100t d100u */
+  function getDef(kind) {
+    if (defCache[kind]) return defCache[kind];
+    const shape = (kind === 'd100t' || kind === 'd100u') ? 'd10' : kind;
+    const normals = faceNormals(shape);
+    const hull = buildHull(normals, RADIUS[shape]);
+    const def = { kind, shape, ...hull, sides: normals.length };
+
+    if (shape === 'd4') {
+      /* cada face é oposta a um vértice: o número do vértice = índice da face oposta + 1 */
+      def.vertexNumber = hull.verts.map(v => {
+        let best = 0, bd = -2;
+        hull.faces.forEach((f, i) => { const d = f.normal.dot(v.clone().normalize()); if (-d > bd) { bd = -d; best = i; } });
+        return best + 1;
+      });
+      hull.faces.forEach(f => { f.cornerNums = f.idx.map(i => def.vertexNumber[i]); f.label = null; f.value = null; });
+    } else {
+      const labels = labelsFor(kind, normals.length), N = labels.length;
+      const opp = hull.faces.map(f => hull.faces.findIndex(g => g.normal.distanceToSquared(f.normal.clone().negate()) < 1e-6));
+      const done = new Array(N).fill(false);
+      let pair = 0;
+      for (let i = 0; i < N; i++) {
+        if (done[i]) continue;
+        const j = opp[i];
+        hull.faces[i].label = labels[pair];
+        if (j >= 0 && j !== i) { hull.faces[j].label = labels[N - 1 - pair]; done[j] = true; }
+        done[i] = true; pair++;
+      }
+      hull.faces.forEach(f => {
+        f.value = kind === 'd10' && f.label === 0 ? 10 : f.label;
+      });
+    }
+    defCache[kind] = def;
+    return def;
+  }
+
+  /* layout do atlas + geometria (UVs). cell = px por célula */
+  function buildLayout(def, cell) {
+    const nF = def.faces.length;
+    const cols = Math.ceil(Math.sqrt(nF * 1.2)), rows = Math.ceil(nF / cols);
+    const W = cols * cell, H = rows * cell;
+    const pos = [], uv = [], nor = [];
+    const layout = [];
+    def.faces.forEach((f, fi) => {
+      const n = f.normal, c = f.center;
+      const pts3 = f.idx.map(i => def.verts[i]);
+      /* "cima" na face = direção ao vértice mais distante do centro do dado */
+      let upV = pts3[0];
+      for (const p of pts3) if (p.length() > upV.length() + 1e-4) upV = p;
+      if (def.shape === 'd6') upV = pts3[0].clone().add(pts3[1]).multiplyScalar(0.5);  /* d6: número alinhado às arestas */
+      let up = upV.clone().sub(c); up.sub(n.clone().multiplyScalar(up.dot(n)));
+      if (up.lengthSq() < 1e-8) up = V(0, 1, 0);
+      up.normalize();
+      const right = new THREE.Vector3().crossVectors(up, n).normalize();
+      const p2 = pts3.map(p => { const d = p.clone().sub(c); return { x: d.dot(right), y: d.dot(up) }; });
+      /* centroide de área */
+      let A = 0, gx = 0, gy = 0;
+      for (let i = 0; i < p2.length; i++) {
+        const a = p2[i], b = p2[(i + 1) % p2.length], cr = a.x * b.y - b.x * a.y;
+        A += cr; gx += (a.x + b.x) * cr; gy += (a.y + b.y) * cr;
+      }
+      A /= 2; gx /= (6 * A); gy /= (6 * A);
+      let R = 0; for (const p of p2) R = Math.max(R, Math.hypot(p.x - gx, p.y - gy));
+      let rin = Infinity;
+      for (let i = 0; i < p2.length; i++) {
+        const a = p2[i], b = p2[(i + 1) % p2.length];
+        const ex = b.x - a.x, ey = b.y - a.y, len = Math.hypot(ex, ey);
+        rin = Math.min(rin, Math.abs((gx - a.x) * ey - (gy - a.y) * ex) / len);
+      }
+      const col = fi % cols, row = Math.floor(fi / cols);
+      const cx = col * cell + cell / 2, cy = row * cell + cell / 2;
+      const k = (cell * 0.47) / R; /* px por unidade de mundo */
+      const px = p2.map(p => ({ x: cx + (p.x - gx) * k, y: cy - (p.y - gy) * k }));
+      layout.push({ cx, cy, pts: px, rin: rin * k, R: R * k, k, gx, gy, up, right });
+      /* triângulos em leque */
+      for (let t = 1; t < pts3.length - 1; t++) {
+        for (const q of [0, t, t + 1]) {
+          const v = pts3[q];
+          pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z);
+          uv.push(px[q].x / W, 1 - px[q].y / H);
+        }
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeBoundingSphere();
+    return { geo, W, H, layout, cols, rows };
+  }
+
+  /* corpo físico */
+  function makeBody(def, material) {
+    const vertices = def.verts.map(v => new CANNON.Vec3(v.x, v.y, v.z));
+    const faces = def.faces.map(f => f.idx.slice());
+    const normals = def.faces.map(f => new CANNON.Vec3(f.normal.x, f.normal.y, f.normal.z));
+    const shape = new CANNON.ConvexPolyhedron({ vertices, faces, normals });
+    const body = new CANNON.Body({ mass: 1, material, shape });
+    body.allowSleep = true;
+    body.sleepSpeedLimit = 0.5;
+    body.sleepTimeLimit = 0.45;
+    body.linearDamping = 0.12;
+    body.angularDamping = 0.18;
+    return body;
+  }
+
+  /* leitura do resultado a partir da orientação (quaternion THREE) */
+  function readDie(def, q) {
+    if (def.shape === 'd4') {
+      let best = 0, by = -9;
+      def.verts.forEach((v, i) => { const y = v.clone().applyQuaternion(q).normalize().y; if (y > by) { by = y; best = i; } });
+      return { value: def.vertexNumber[best], label: def.vertexNumber[best], flat: by, face: -1 };
+    }
+    let best = 0, by = -9;
+    def.faces.forEach((f, i) => { const y = f.normal.clone().applyQuaternion(q).y; if (y > by) { by = y; best = i; } });
+    const f = def.faces[best];
+    return { value: f.value, label: f.label, flat: by, face: best };
+  }
+
+  /* mundo físico */
+  function makeWorld() {
+    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -65, 0) });
+    world.allowSleep = true;
+    world.broadphase = new CANNON.SAPBroadphase(world);
+    world.solver.iterations = 14;
+    world.solver.tolerance = 0.001;
+    const dice = new CANNON.Material('dice'), table = new CANNON.Material('table'), wall = new CANNON.Material('wall');
+    world.addContactMaterial(new CANNON.ContactMaterial(dice, table, { friction: 0.42, restitution: 0.32 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(dice, dice, { friction: 0.3, restitution: 0.3 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(dice, wall, { friction: 0.1, restitution: 0.55 }));
+    const floor = new CANNON.Body({ mass: 0, material: table, shape: new CANNON.Plane() });
+    floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    world.addBody(floor);
+    const mk = () => { const b = new CANNON.Body({ mass: 0, material: wall }); world.addBody(b); return b; };
+    const walls = { l: mk(), r: mk(), t: mk(), b: mk(), c: mk() };
+    const api = {
+      world, mats: { dice, table, wall }, walls, W: 20, D: 12,
+      resize(W, D) {
+        api.W = W; D = D || api.D; api.D = D;
+        const H = 14, T = 2;
+        const set = (b, sx, sy, sz, px, py, pz) => {
+          b.shapes.length = 0; b.shapeOffsets.length = 0; b.shapeOrientations.length = 0;
+          b.addShape(new CANNON.Box(new CANNON.Vec3(sx, sy, sz)));
+          b.position.set(px, py, pz); b.updateBoundingRadius(); b.aabbNeedsUpdate = true;
+        };
+        set(walls.l, T, H, D / 2 + T * 2, -W / 2 - T, H, 0);
+        set(walls.r, T, H, D / 2 + T * 2, W / 2 + T, H, 0);
+        set(walls.t, W / 2 + T * 2, H, T, 0, H, -D / 2 - T);
+        set(walls.b, W / 2 + T * 2, H, T, 0, H, D / 2 + T);
+        set(walls.c, W / 2 + T * 2, T, D / 2 + T * 2, 0, H * 2 + T, 0);
+      }
+    };
+    api.resize(20, 12);
+    return api;
+  }
+
+  return { RADIUS, SIDES, getDef, buildLayout, makeBody, readDie, makeWorld, faceNormals, buildHull };
+}
+
+/* ═══ PINTURA DAS TEXTURAS (atlas por dado) ═══ */
+function makePainter(core, mkCanvas) {
+  const CELL = 192;
+  const layouts = {};
+  function getLayout(kind) {
+    if (!layouts[kind]) layouts[kind] = core.buildLayout(core.getDef(kind), CELL);
+    return layouts[kind];
+  }
+  const rngOf = (seed) => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+
+  const PATTERNS = {
+    runas(g, x, y, s, st, r) {
+      g.strokeStyle = 'rgba(255,235,200,.32)'; g.lineWidth = 2.4; g.lineCap = 'round';
+      for (let k = 0; k < 15; k++) {
+        const px = x + r() * s, py = y + r() * s, z = 9 + r() * 13, d = r() > .5 ? 1 : -1;
+        g.beginPath(); g.moveTo(px, py - z); g.lineTo(px, py + z);
+        g.moveTo(px, py - z * (.1 + r() * .7)); g.lineTo(px + d * z * .75, py - z * r() * .2);
+        if (r() > .4) { g.moveTo(px, py + z * (.1 + r() * .6)); g.lineTo(px - d * z * .7, py + z * .1); }
+        g.stroke();
+      }
+    },
+    escamas(g, x, y, s, st, r) {
+      const z = 26; g.lineWidth = 2;
+      for (let row = -1; row < s / z * 2 + 1; row++) for (let col = -1; col < s / z + 2; col++) {
+        const cx = x + col * z + (row % 2 ? z / 2 : 0), cy = y + row * z * .5;
+        g.beginPath(); g.arc(cx, cy, z / 2, 0, Math.PI); g.strokeStyle = 'rgba(0,0,0,.4)'; g.stroke();
+        g.fillStyle = 'rgba(255,255,255,' + (0.03 + r() * 0.1) + ')'; g.fill();
+      }
+    },
+    marmore(g, x, y, s, st, r) {
+      for (let v = 0; v < 7; v++) {
+        let px = x + r() * s, py = y + r() * s, a = r() * 6.28;
+        g.beginPath(); g.moveTo(px, py);
+        for (let k = 0; k < 18; k++) { a += (r() - .5) * 1.2; px += Math.cos(a) * 12; py += Math.sin(a) * 12; g.lineTo(px, py); }
+        g.strokeStyle = 'rgba(255,255,255,' + (0.18 + r() * 0.3) + ')'; g.lineWidth = 0.8 + r() * 2.4; g.stroke();
+      }
+    },
+    hex(g, x, y, s) {
+      const z = 24, h = z * Math.sqrt(3) / 2; g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1.6;
+      for (let row = -1; row < s / h + 2; row++) for (let col = -1; col < s / (z * 1.5) + 2; col++) {
+        const cx = x + col * z * 1.5, cy = y + row * h * 2 + (col % 2 ? h : 0);
+        g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * z, cy + Math.sin(a) * z); } g.closePath(); g.stroke();
+      }
+    },
+    listras(g, x, y, s) {
+      g.fillStyle = 'rgba(255,255,255,.16)';
+      for (let k = -s; k < s * 2; k += 28) { g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + k + 14, y); g.lineTo(x + k + 14 - s, y + s); g.lineTo(x + k - s, y + s); g.fill(); }
+    },
+    xadrez(g, x, y, s) {
+      const z = 24; g.fillStyle = 'rgba(0,0,0,.2)';
+      for (let i = 0; i < s / z; i++) for (let j = 0; j < s / z; j++) if ((i + j) % 2) g.fillRect(x + i * z, y + j * z, z, z);
+    },
+    galaxia(g, x, y, s, st, r) {
+      g.fillStyle = 'rgba(0,0,10,.45)'; g.fillRect(x, y, s, s);
+      for (let k = 0; k < 3; k++) {
+        const gr = g.createRadialGradient(x + r() * s, y + r() * s, 2, x + r() * s, y + r() * s, s * .6);
+        gr.addColorStop(0, ['rgba(170,90,255,.45)', 'rgba(70,140,255,.4)', 'rgba(255,90,170,.35)'][k]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x, y, s, s);
+      }
+      for (let k = 0; k < 70; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.4 + r() * 0.6) + ')'; g.beginPath(); g.arc(x + r() * s, y + r() * s, 0.5 + r() * 1.7, 0, 6.3); g.fill(); }
+    },
+    chamas(g, x, y, s, st, r) {
+      const gr = g.createLinearGradient(0, y + s, 0, y); gr.addColorStop(0, 'rgba(255,200,40,.75)'); gr.addColorStop(.5, 'rgba(255,90,20,.45)'); gr.addColorStop(1, 'rgba(120,0,0,0)');
+      g.fillStyle = gr;
+      for (let k = 0; k < 7; k++) {
+        const bx = x + (k + .5) * s / 7, h = s * (.4 + r() * .5), w = s / 7;
+        g.beginPath(); g.moveTo(bx - w, y + s); g.quadraticCurveTo(bx - w * .2, y + s - h * .5, bx + (r() - .5) * w, y + s - h); g.quadraticCurveTo(bx + w * .4, y + s - h * .5, bx + w, y + s); g.fill();
+      }
+    },
+    gelo(g, x, y, s, st, r) {
+      g.fillStyle = 'rgba(210,240,255,.18)'; g.fillRect(x, y, s, s);
+      g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineCap = 'round';
+      for (let k = 0; k < 6; k++) {
+        let px = x + r() * s, py = y + r() * s, a = r() * 6.28; g.lineWidth = 1 + r() * 1.4; g.beginPath(); g.moveTo(px, py);
+        for (let i = 0; i < 6; i++) { a += (r() - .5) * 1.5; px += Math.cos(a) * 14; py += Math.sin(a) * 14; g.lineTo(px, py); }
+        g.stroke();
+      }
+    },
+    ondas(g, x, y, s, st, r) {
+      g.lineWidth = 2.2;
+      for (let row = 0; row < s / 15 + 1; row++) {
+        g.strokeStyle = 'rgba(190,235,255,' + (0.14 + (row % 3) * 0.07) + ')'; g.beginPath();
+        for (let px = 0; px <= s; px += 6) { const yy = y + row * 15 + Math.sin((px + row * 11) / 12) * 5; g[px ? 'lineTo' : 'moveTo'](x + px, yy); }
+        g.stroke();
+      }
+    },
+    bolhas(g, x, y, s, st, r) {
+      for (let k = 0; k < 24; k++) {
+        const px = x + r() * s, py = y + r() * s, z = 3 + r() * 13;
+        g.strokeStyle = 'rgba(200,245,255,.5)'; g.lineWidth = 1.6; g.beginPath(); g.arc(px, py, z, 0, 6.3); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.07)'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(px, py, z * .62, 3.5, 4.6); g.stroke();
+      }
+    },
+    teia(g, x, y, s) {
+      const cx = x + s / 2, cy = y + s / 2; g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1.3;
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); g.stroke(); }
+      for (let ring = 1; ring <= 6; ring++) {
+        g.beginPath();
+        for (let k = 0; k <= 10; k++) { const a = k * Math.PI / 5, rr = ring * 17 - (k % 2 ? 3 : 0); g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+        g.stroke();
+      }
+    },
+    sangue(g, x, y, s, st, r) {
+      g.fillStyle = 'rgba(110,0,5,.78)';
+      for (let k = 0; k < 9; k++) {
+        const px = x + (k + .5) * s / 9 + (r() - .5) * 8, h = s * (.15 + r() * .6), w = 5 + r() * 7;
+        g.fillRect(px - w / 2, y, w, h); g.beginPath(); g.arc(px, y + h, w * .75, 0, 6.3); g.fill();
+      }
+      for (let k = 0; k < 22; k++) { g.beginPath(); g.arc(x + r() * s, y + r() * s, 0.6 + r() * 2.4, 0, 6.3); g.fill(); }
+    },
+    circuito(g, x, y, s, st, r) {
+      g.strokeStyle = 'rgba(110,255,215,.42)'; g.fillStyle = 'rgba(110,255,215,.6)'; g.lineWidth = 2; g.lineCap = 'round';
+      for (let k = 0; k < 9; k++) {
+        let px = x + Math.floor(r() * 8) * 24, py = y + Math.floor(r() * 8) * 24; g.beginPath(); g.moveTo(px, py);
+        for (let i = 0; i < 4; i++) { if (r() > .5) px += (r() > .5 ? 1 : -1) * 24 * (1 + Math.floor(r() * 2)); else py += (r() > .5 ? 1 : -1) * 24 * (1 + Math.floor(r() * 2)); g.lineTo(px, py); }
+        g.stroke(); g.beginPath(); g.arc(px, py, 3.6, 0, 6.3); g.fill();
+      }
+    },
+    couro(g, x, y, s, st, r) {
+      for (let k = 0; k < 700; k++) { g.fillStyle = r() > .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.08)'; g.fillRect(x + r() * s, y + r() * s, 1 + r() * 2, 1 + r() * 2); }
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.4;
+      for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(x + r() * s, y + r() * s); g.quadraticCurveTo(x + r() * s, y + r() * s, x + r() * s, y + r() * s); g.stroke(); }
+    }
+  };
+
+  function background(g, x, y, s, st, i, imgs) {
+    if (st.fill === 'solid') { g.fillStyle = st.c1; g.fillRect(x, y, s, s); return; }
+    const a = (st.angle || 0) * Math.PI / 180, cx = x + s / 2, cy = y + s / 2, dx = Math.cos(a) * s / 2, dy = Math.sin(a) * s / 2;
+    const gr = g.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy); gr.addColorStop(0, st.c1); gr.addColorStop(1, st.c2);
+    if (st.fill === 'gradient') { g.fillStyle = gr; g.fillRect(x, y, s, s); return; }
+    if (st.fill === 'image') {
+      const im = imgs && imgs[st.img];
+      g.fillStyle = st.c1; g.fillRect(x, y, s, s);
+      if (im) {
+        const r = rngOf(i * 131 + 7), z = Math.max(s / im.width, s / im.height) * (1.2 + r() * .6);
+        const w = im.width * z, h = im.height * z;
+        g.drawImage(im, x - r() * (w - s), y - r() * (h - s), w, h);
+      }
+      if (st.tint > 0) { g.globalAlpha = Math.min(0.85, st.tint); g.fillStyle = st.c1; g.fillRect(x, y, s, s); g.globalAlpha = 1; }
+      return;
+    }
+    g.fillStyle = gr; g.fillRect(x, y, s, s);
+    (PATTERNS[st.pattern] || PATTERNS.runas)(g, x, y, s, st, rngOf(i * 977 + 13));
+  }
+
+  function labelOf(kind, f) {
+    if (kind === 'd100t') return f.label === 0 ? '00' : String(f.label);
+    return String(f.label);
+  }
+
+  function drawText(g, text, size, st, lay, maxW, mask) {
+    g.font = '700 ' + size + 'px "' + st.font + '", Georgia, serif';
+    let w = g.measureText(text).width;
+    if (w > maxW) { size *= maxW / w; g.font = '700 ' + size + 'px "' + st.font + '", Georgia, serif'; w = g.measureText(text).width; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (mask) { g.fillStyle = '#fff'; g.fillText(text, 0, size * 0.04); if (/[69]/.test(text) && text.length <= 2) g.fillRect(-w / 2, size * 0.46, w, Math.max(2.5, size * 0.07)); return; }
+    g.lineJoin = 'round'; g.lineWidth = Math.max(2, size * 0.14); g.strokeStyle = st.outline;
+    g.strokeText(text, 0, size * 0.04); g.fillStyle = st.num; g.fillText(text, 0, size * 0.04);
+    if (/[69]/.test(text) && text.length <= 2) {  /* sublinhado para 6 / 9 */
+      g.fillStyle = st.num; g.fillRect(-w / 2, size * 0.46, w, Math.max(2.5, size * 0.07));
+    }
+  }
+
+  /* devolve {canvas, W, H} */
+  function paintAtlas(kind, st, imgs, mask) {
+    const def = core.getDef(kind), L = getLayout(kind);
+    const cv = mkCanvas(L.W, L.H), g = cv.getContext('2d');
+    def.faces.forEach((f, i) => {
+      const lay = L.layout[i], x0 = lay.cx - CELL / 2, y0 = lay.cy - CELL / 2;
+      g.save(); g.beginPath(); g.rect(x0, y0, CELL, CELL); g.clip();
+      if (mask) { g.fillStyle = '#000'; g.fillRect(x0, y0, CELL, CELL); }
+      else {
+        background(g, x0, y0, CELL, st, i, imgs);
+        g.beginPath(); lay.pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](p.x, p.y)); g.closePath();
+        g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,.42)'; g.stroke();
+        g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.24)'; g.stroke();
+      }
+      const fs = st.fscale || 1;
+      if (def.shape === 'd4') {
+        f.cornerNums.forEach((num, j) => {
+          const p = lay.pts[j], dx = p.x - lay.cx, dy = p.y - lay.cy;
+          g.save(); g.translate(lay.cx + dx * 0.56, lay.cy + dy * 0.56); g.rotate(Math.atan2(dx, -dy));
+          drawText(g, String(num), lay.R * 0.36 * fs, st, lay, lay.R * 0.6, mask); g.restore();
+        });
+      } else {
+        const n = lay.pts.length, k = n === 3 ? 1.75 : n === 4 ? 2.0 : 2.2;
+        const text = labelOf(kind, f);
+        g.save(); g.translate(lay.cx, lay.cy);
+        drawText(g, text, lay.rin * 1.7 * fs, st, lay, lay.rin * k * (text.length > 1 ? 1 : 1.2), mask);
+        g.restore();
+      }
+      g.restore();
+    });
+    return { canvas: cv, W: L.W, H: L.H };
+  }
+
+  const STYLE_DEFAULT = { fill: 'gradient', c1: '#b3192b', c2: '#2c050a', angle: 135, pattern: 'runas', num: '#f6e7c8', outline: '#1a0306', font: 'Cinzel', fscale: 1, finish: 'plastic', img: null, tint: 0, animFill: false, animNum: false, animSpeed: 1 };
+  return { paintAtlas, getLayout, STYLE_DEFAULT, PATTERNS, CELL };
+}
+
+/* ═══ MESA DE DADOS 3D — interface, cena, rolagem e sincronização ═══ */
+
+const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+const CANNON_URL = "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js";
+const MASTER_EMAIL = "mestre@parpg.com";
+const LS_KEY = "dc-dice-v1";
+const KINDS = ["d4", "d6", "d8", "d10", "d12", "d20", "d24", "d30", "d100"];
+const MAX_MESHES = 24;
+const FONT_GROUPS = {
+  "Fantasia & RPG": ["Cinzel", "Cinzel Decorative", "Uncial Antiqua", "MedievalSharp", "Almendra", "Fondamento", "Macondo", "Metamorphous", "Quintessential", "Texturina", "Eagle Lake", "IM Fell English", "IM Fell DW Pica", "Berkshire Swash", "Caesar Dressing", "Jim Nightshade", "Aladin", "Kaushan Script"],
+  "Gótico & Sombrio": ["Abissal", "Nosifer", "Creepster", "Eater", "Butcherman", "Metal Mania", "New Rocker", "Pirata One", "Grenze Gotisch", "UnifrakturCook", "UnifrakturMaguntia", "Jolly Lodger", "Henny Penny", "Griffy", "Rubik Wet Paint", "Rubik Glitch", "Special Elite"],
+  "Clássicas": ["EB Garamond", "Cormorant Garamond", "Spectral", "Playfair Display", "Libre Baskerville", "Georgia"],
+  "Moderno & Tech": ["Orbitron", "Audiowide", "Bungee", "Black Ops One", "Press Start 2P", "Oswald", "Anton", "Impact", "Courier New"]
+};
+const SYSTEM_FONTS = ["Georgia", "Impact", "Courier New", "Abissal", "MinhaFonte"];
+const PATTERN_NAMES = { runas: "Runas arcanas", escamas: "Escamas de dragão", marmore: "Mármore", hex: "Hexágonos", listras: "Listras", xadrez: "Xadrez", galaxia: "Galáxia", chamas: "Chamas", gelo: "Gelo rachado", couro: "Couro", ondas: "Ondas do abismo", bolhas: "Bolhas", teia: "Teia de aranha", sangue: "Sangue escorrendo", circuito: "Circuito arcano" };
+const TABLES = { carmesim: ["Carmesim", "#3a0d14"], abismo: ["Abismo", "#07202b"], sangue: ["Sangue seco", "#2a0508"], verde: ["Feltro verde", "#0f3b25"], madeira: ["Madeira", "#4a2f1a"], pedra: ["Pedra", "#2b2b32"], roxo: ["Veludo roxo", "#2a1244"], noite: ["Noite", "#0e1424"] };
+const PRESETS = {
+  "Carmesim": { fill: "gradient", c1: "#c0202f", c2: "#3a050c", num: "#f6e7c8", outline: "#1a0306", finish: "plastic" },
+  "Abissal": { fill: "pattern", pattern: "ondas", c1: "#0f6d8c", c2: "#031a26", num: "#bdfcff", outline: "#02141d", finish: "plastic" },
+  "Sangue antigo": { fill: "pattern", pattern: "sangue", c1: "#7a0a12", c2: "#1d0204", num: "#f3dcc0", outline: "#120102", finish: "matte" },
+  "Necrótico": { fill: "pattern", pattern: "teia", c1: "#2e4a1c", c2: "#070d04", num: "#c9ff8a", outline: "#040802", finish: "matte" },
+  "Marfim": { fill: "gradient", c1: "#f2ead6", c2: "#cdbf9d", num: "#6e0f1c", outline: "#f2ead6", finish: "plastic" },
+  "Obsidiana": { fill: "gradient", c1: "#2b2b33", c2: "#08080b", num: "#e8e2d4", outline: "#000000", finish: "metal" },
+  "Esmeralda": { fill: "pattern", pattern: "marmore", c1: "#1c7a5c", c2: "#06231a", num: "#ffe9a8", outline: "#031510", finish: "plastic" },
+  "Ouro": { fill: "gradient", c1: "#f3d27a", c2: "#8a5d12", num: "#3a2006", outline: "#f3d27a", finish: "metal" },
+  "Gelo": { fill: "pattern", pattern: "gelo", c1: "#7fc4ee", c2: "#1d4a78", num: "#ffffff", outline: "#0b2a4a", finish: "plastic" },
+  "Galáxia": { fill: "pattern", pattern: "galaxia", c1: "#3b1a7a", c2: "#0a0420", num: "#ffffff", outline: "#12042e", finish: "plastic" },
+  "Dragão": { fill: "pattern", pattern: "escamas", c1: "#9c1b1b", c2: "#2a0505", num: "#ffd98a", outline: "#1a0303", finish: "metal" },
+  "✨ Arco-íris": { fill: "gradient", c1: "#d02a4a", c2: "#2a0a5a", num: "#ffffff", outline: "#10061c", finish: "plastic", animFill: true, animNum: false, animSpeed: 1 },
+  "✨ Neon": { fill: "pattern", pattern: "circuito", c1: "#0a3a4a", c2: "#02080c", num: "#ffffff", outline: "#000000", finish: "plastic", animFill: true, animNum: true, animSpeed: 1.2 },
+  "✨ Aurora": { fill: "pattern", pattern: "ondas", c1: "#2a9d8f", c2: "#14043a", num: "#fff6d0", outline: "#06020f", finish: "plastic", animFill: true, animNum: false, animSpeed: 0.6 }
+};
+
+/* ═════ CSS ═════ */
+const CSS = `
+.dd-overlay{position:fixed;inset:0;z-index:9600;background:rgba(4,3,8,.94);display:flex;flex-direction:column;color:var(--bone,#ece4d4);font-family:var(--ui,'Spectral',serif)}
+.dd-overlay[hidden]{display:none!important}
+.dd-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(236,228,212,.12);padding-top:max(10px,env(safe-area-inset-top))}
+.dd-top h2{margin:0;font:700 1.15rem 'Cinzel',serif;letter-spacing:.06em;flex:1}
+.dd-x,.dd-btn{font:600 .78rem 'Cinzel',serif;letter-spacing:.05em;color:var(--bone,#ece4d4);background:rgba(20,14,22,.9);border:1px solid rgba(236,228,212,.2);border-radius:9px;padding:8px 12px;cursor:pointer;touch-action:manipulation;min-height:38px}
+.dd-btn:hover,.dd-x:hover{border-color:rgba(214,58,70,.7)}
+.dd-btn.primary{background:linear-gradient(180deg,#a3182a,#5c0c16);border-color:#d63a46;color:#fff}
+.dd-btn.on{background:rgba(214,58,70,.28);border-color:#d63a46}
+.dd-btn:disabled{opacity:.4;cursor:not-allowed}
+.dd-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px;overflow:hidden}
+.dd-stagecol{display:flex;flex-direction:column;gap:8px;min-height:0}
+.dd-stage{position:relative;flex:1;min-height:260px;border-radius:14px;overflow:hidden;border:1px solid rgba(236,228,212,.14);background:#120a0e}
+.dd-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.dd-stage canvas:active{cursor:grabbing}
+.dd-badges{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dd-badge{position:absolute;transform:translate(-50%,-100%);min-width:28px;padding:2px 8px;text-align:center;border-radius:999px;font:800 .95rem 'Cinzel',serif;background:rgba(10,6,10,.82);border:1.5px solid #e2c286;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.6);animation:ddpop .35s cubic-bezier(.3,1.6,.5,1)}
+.dd-badge.dim{opacity:.4;border-color:#777}
+@keyframes ddpop{from{transform:translate(-50%,-60%) scale(.3);opacity:0}}
+.dd-hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:.72rem;color:#b9ad98;pointer-events:none;text-shadow:0 1px 3px #000}
+.dd-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 .9rem 'Cinzel',serif;color:#d9ccb2;background:rgba(10,6,10,.85);z-index:2;text-align:center;padding:20px}
+.dd-side{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0;padding-right:2px}
+.dd-card{background:rgba(18,12,20,.85);border:1px solid rgba(236,228,212,.14);border-radius:12px;padding:10px 12px}
+.dd-card h3{margin:0 0 8px;font:700 .8rem 'Cinzel',serif;letter-spacing:.08em;color:#e2c286;text-transform:uppercase}
+.dd-pool{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dd-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border-radius:10px;border:1px solid rgba(236,228,212,.16);background:rgba(30,20,32,.8);cursor:pointer;user-select:none;touch-action:manipulation}
+.dd-tile.has{border-color:#d63a46;background:rgba(142,21,34,.28)}
+.dd-tile svg{width:34px;height:34px;fill:rgba(214,58,70,.2);stroke:#e2c286;stroke-width:2;stroke-linejoin:round}
+.dd-tile b{font:700 .82rem 'Cinzel',serif}
+.dd-cnt{position:absolute;top:-7px;right:-5px;min-width:22px;height:22px;border-radius:11px;background:#d63a46;color:#fff;font:800 .74rem 'Cinzel',serif;display:flex;align-items:center;justify-content:center;padding:0 5px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.dd-sub{position:absolute;left:-5px;top:-7px;width:22px;height:22px;border-radius:11px;background:#222;border:1px solid #888;color:#fff;font:800 .9rem/1 sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.dd-row[hidden]{display:none}
+.dd-cust label.dd-chk{flex-direction:row;align-items:center;gap:7px;font-size:.74rem;color:#d8cdb6;min-width:0;flex:none}
+.dd-pad{margin-top:8px;border:1px dashed rgba(236,228,212,.25);border-radius:10px;padding:8px}
+.dd-pad summary{cursor:pointer;font:700 .74rem 'Cinzel',serif;color:#e2c286}
+.dd-pad canvas{display:block;margin:8px auto;width:100%;max-width:260px;aspect-ratio:1;border-radius:8px;border:1px solid #666;touch-action:none;cursor:crosshair}
+.dd-cust input[type=file]{font-size:.7rem;max-width:100%}
+.dd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dd-seg{display:flex;border:1px solid rgba(236,228,212,.2);border-radius:9px;overflow:hidden}
+.dd-seg button{flex:1;background:rgba(20,14,22,.9);color:var(--bone,#ece4d4);border:0;padding:8px 10px;font:600 .74rem 'Cinzel',serif;cursor:pointer;min-height:38px;touch-action:manipulation}
+.dd-seg button+button{border-left:1px solid rgba(236,228,212,.2)}
+.dd-seg button.on{background:#8e1522;color:#fff}
+.dd-step{display:flex;align-items:center;gap:6px;font:600 .76rem 'Cinzel',serif}
+.dd-step button{width:34px;height:34px;border-radius:8px;border:1px solid rgba(236,228,212,.25);background:rgba(20,14,22,.9);color:#fff;font-size:1.1rem;cursor:pointer;touch-action:manipulation}
+.dd-step output{min-width:34px;text-align:center;font-size:1rem}
+.dd-res .head{display:flex;align-items:center;gap:8px;font:700 .86rem 'Cinzel',serif;color:#ddd}
+.dd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.dd-chip{padding:4px 10px;border-radius:9px;background:rgba(214,58,70,.18);border:1.5px solid #d63a46;font:800 .95rem 'Cinzel',serif}
+.dd-chip small{font:600 .6rem 'Cinzel',serif;opacity:.7;margin-right:4px}
+.dd-chip.off{opacity:.4;text-decoration:line-through;border-color:#777;background:rgba(120,120,120,.12)}
+.dd-gl{font:700 .66rem 'Cinzel',serif;color:#a99f8f;margin-top:4px}
+.dd-total{font:800 1.9rem 'Cinzel',serif;color:#f6d9a0}
+.dd-detail{font-size:.78rem;color:#b9ad98}
+.dd-empty{color:#8f8576;font-size:.8rem;text-align:center;padding:6px}
+.dd-cust label{display:flex;flex-direction:column;gap:3px;font-size:.68rem;color:#b9ad98;flex:1;min-width:92px}
+.dd-cust input[type=color]{width:100%;height:34px;padding:0;border:1px solid rgba(236,228,212,.25);border-radius:7px;background:none}
+.dd-cust select,.dd-cust input[type=range]{width:100%}
+.dd-cust select{background:#171019;color:var(--bone,#ece4d4);border:1px solid rgba(236,228,212,.25);border-radius:7px;padding:7px;min-height:36px}
+.dd-presets{display:flex;flex-wrap:wrap;gap:6px}
+.dd-presets button{padding:6px 9px;font-size:.68rem}
+details.dd-card>summary{cursor:pointer;font:700 .8rem 'Cinzel',serif;letter-spacing:.08em;color:#e2c286;text-transform:uppercase;list-style:none}
+details.dd-card[open]>summary{margin-bottom:8px}
+.dd-hist{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}
+.dd-hrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);font-size:.76rem}
+.dd-hrow b{font:800 1rem 'Cinzel',serif;color:#f6d9a0;grid-row:span 2;align-self:center}
+.dd-hrow span{color:#a99f8f;font-size:.68rem}
+.dd-toast{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9700;background:rgba(14,8,12,.96);border:1.5px solid #e2c286;border-radius:12px;padding:10px 16px;font:700 .86rem 'Cinzel',serif;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.7);max-width:92vw;animation:ddpop .3s}
+.dd-msg{font-size:.72rem;color:#e8a3a3;margin-top:4px}
+@media(max-width:860px){.dd-main{grid-template-columns:1fr;overflow:auto;display:flex;flex-direction:column}.dd-stagecol{flex:none}.dd-stage{flex:none;height:56vh;min-height:300px}.dd-side{overflow:visible}}
+`;
+
+/* ═════ utilitários ═════ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)); } catch { return null; } };
+const lsSet = (v) => { try { localStorage.setItem(LS_KEY, JSON.stringify(v)); } catch { /* ignora */ } };
+
+/* ═════ estado ═════ */
+let THREE, CANNON, core, painter;
+let cfg = Object.assign({ pool: { d20: 1 }, mode: "normal", mod: 0, sound: true, table: "carmesim", target: "all", styles: { all: {} } }, lsGet() || {});
+cfg.styles = cfg.styles || { all: {} };
+if (cfg.mode === "adv") cfg.mode = "high"; if (cfg.mode === "dis") cfg.mode = "low";
+if (!["normal", "high", "low"].includes(cfg.mode)) cfg.mode = "normal";
+cfg.keep = clamp(Number(cfg.keep) || 1, 1, 19);
+const save = () => lsSet(cfg);
+let built = false, overlay, S = {}, rafId = 0, lastT = 0;
+let mode = "preview";               // preview | throwing | result
+let dice = [];                      // dados na mesa {kind,mesh,body,def,group,pair}
+let user = null, isMaster = false, who = { name: "Jogador", charId: null }, db = null;
+let history = [], seenKeys = new Set(), listenStart = Date.now(), unsubAuth = null, fbStarted = false;
+let lastResult = null;
+
+const effStyle = (kind) => Object.assign({}, painter ? painter.STYLE_DEFAULT : {}, cfg.styles.all || {}, cfg.styles[kind === "d100t" || kind === "d100u" ? "d100" : kind] || {});
+const poolMeshCount = () => KINDS.reduce((n, k) => n + (cfg.pool[k] || 0) * (k === "d100" ? 2 : 1), 0);
+
+/* ═════ carregamento lazy ═════ */
+async function loadLibs() {
+  if (THREE) return;
+  [THREE, CANNON] = await Promise.all([import(THREE_URL), import(CANNON_URL)]);
+  core = makeDiceCore(THREE, CANNON);
+  painter = makePainter(core, (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; });
+}
+
+const FONT_LS = "dc-dice-font-v1";
+let userFontOk = false, userFontVer = 0, userFontPromise = Promise.resolve();
+async function registerUserFont(dataUrl) {
+  try { const ff = new FontFace("MinhaFonte", "url(" + dataUrl + ")"); await ff.load(); document.fonts.add(ff); userFontOk = true; userFontVer++; delete fontLoaded.MinhaFonte; }
+  catch { userFontOk = false; }
+  return userFontOk;
+}
+try { const fd = localStorage.getItem(FONT_LS); if (fd) userFontPromise = registerUserFont(fd); } catch { /* ignora */ }
+const fontLoaded = {};
+async function ensureFont(name) {
+  if (name === "MinhaFonte") await userFontPromise;
+  if (fontLoaded[name]) return fontLoaded[name];
+  fontLoaded[name] = (async () => {
+    try {
+      if (!SYSTEM_FONTS.includes(name) && !document.getElementById("gf-" + name)) {
+        const l = document.createElement("link"); l.id = "gf-" + name; l.rel = "stylesheet";
+        l.href = "https://fonts.googleapis.com/css2?family=" + name.replace(/ /g, "+") + "&display=swap"; document.head.appendChild(l);
+        await new Promise((r) => { l.onload = r; l.onerror = r; setTimeout(r, 2500); });
+      }
+      await document.fonts.load('700 48px "' + name + '"', "0123456789");
+    } catch { /* usa fallback */ }
+  })();
+  return fontLoaded[name];
+}
+const imgCache = {};
+function loadImg(src) {
+  if (!src) return Promise.resolve(null);
+  if (imgCache[src]) return Promise.resolve(imgCache[src]);
+  return new Promise((res) => { const im = new Image(); im.onload = () => { imgCache[src] = im; res(im); }; im.onerror = () => res(null); im.src = src; });
+}
+
+/* ═════ cena 3D ═════ */
+let renderer, scene, cam, camDir, world, tableMesh, rim = [], light, raycaster, ground, env;
+let TW = 18, TD = 12, cw = 10, ch = 10;
+const matCache = {};
+
+function makeEnv() {
+  const pm = new THREE.PMREMGenerator(renderer), sc = new THREE.Scene();
+  sc.add(new THREE.Mesh(new THREE.BoxGeometry(30, 30, 30), new THREE.MeshBasicMaterial({ color: 0x2a2630, side: THREE.BackSide })));
+  const panel = (r, g, b, w, h, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    m.material.color.setRGB(r, g, b); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
+  };
+  panel(7, 7, 7, 14, 8, 0, 14, 0); panel(4, 3.4, 2.6, 4, 14, -13, 6, 4); panel(2.2, 3, 4.5, 4, 14, 13, 6, -4); panel(2, 2, 2, 12, 3, 0, 4, 14);
+  const t = pm.fromScene(sc, 0.03).texture; pm.dispose(); return t;
+}
+
+async function initScene() {
+  await loadLibs();
+  const canvas = $("#dd-canvas");
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x120a0e);
+  env = makeEnv(); scene.environment = env;
+  cam = new THREE.PerspectiveCamera(38, 1, 1, 220);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3a2024, 0.5));
+  light = new THREE.DirectionalLight(0xffffff, 2.1); light.position.set(5, 18, 7); light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0005; light.shadow.normalBias = 0.03;
+  scene.add(light); scene.add(light.target);
+  tableMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
+  tableMesh.rotation.x = -Math.PI / 2; tableMesh.receiveShadow = true; scene.add(tableMesh);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1a0c0e, roughness: .6, metalness: .2 })); m.castShadow = false; m.receiveShadow = true; rim.push(m); scene.add(m); }
+  world = core.makeWorld();
+  raycaster = new THREE.Raycaster(); ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  applyTable();
+  new ResizeObserver(resize).observe($(".dd-stage"));
+  resize();
+  bindPointer(canvas);
+}
+
+function applyTable() {
+  const base = (TABLES[cfg.table] || TABLES.carmesim)[1];
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() > .5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.12)"; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); }
+  const vg = g.createRadialGradient(128, 128, 30, 128, 128, 190); vg.addColorStop(0, "rgba(255,255,255,.06)"); vg.addColorStop(1, "rgba(0,0,0,.3)");
+  g.fillStyle = vg; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(TW / 8, TD / 8);
+  if (tableMesh.material.map) tableMesh.material.map.dispose();
+  tableMesh.material.map = t; tableMesh.material.needsUpdate = true;
+  scene.background = new THREE.Color(base).multiplyScalar(0.35);
+}
+
+function resize() {
+  if (!renderer) return;
+  const st = $(".dd-stage"); cw = Math.max(80, st.clientWidth); ch = Math.max(80, st.clientHeight);
+  renderer.setSize(cw, ch, false);
+  const a = clamp(cw / ch, 0.55, 2.3), area = 235;
+  TD = Math.sqrt(area / a); TW = TD * a;
+  tableMesh.scale.set(TW, TD, 1);
+  if (tableMesh.material.map) tableMesh.material.map.repeat.set(TW / 8, TD / 8);
+  const T = 0.7, Hh = 0.9;
+  rim[0].scale.set(TW + T * 2, Hh, T); rim[0].position.set(0, Hh / 2 - .05, -TD / 2 - T / 2);
+  rim[1].scale.set(TW + T * 2, Hh, T); rim[1].position.set(0, Hh / 2 - .05, TD / 2 + T / 2);
+  rim[2].scale.set(T, Hh, TD); rim[2].position.set(-TW / 2 - T / 2, Hh / 2 - .05, 0);
+  rim[3].scale.set(T, Hh, TD); rim[3].position.set(TW / 2 + T / 2, Hh / 2 - .05, 0);
+  const sh = light.shadow.camera, ext = Math.max(TW, TD) * 0.75;
+  sh.left = -ext; sh.right = ext; sh.top = ext; sh.bottom = -ext; sh.near = 2; sh.far = 50; sh.updateProjectionMatrix();
+  world.resize(TW, TD);
+  /* mantém dados dentro da mesa */
+  dice.forEach((d) => { if (d.body) { d.body.position.x = clamp(d.body.position.x, -TW / 2 + 1.4, TW / 2 - 1.4); d.body.position.z = clamp(d.body.position.z, -TD / 2 + 1.4, TD / 2 - 1.4); } });
+  fitCamera();
+  if (mode === "result") placeBadges();
+  renderOnce();
+}
+
+function fitCamera() {
+  cam.aspect = cw / ch; camDir = new THREE.Vector3(0, Math.cos(0.42), Math.sin(0.42));
+  const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => new THREE.Vector3(x * TW / 2, 0, z * TD / 2));
+  let lo = 6, hi = 160;
+  for (let i = 0; i < 28; i++) {
+    const mid = (lo + hi) / 2; cam.position.copy(camDir).multiplyScalar(mid); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const ok = corners.every((c) => { const p = c.clone().project(cam); return Math.abs(p.x) < 0.985 && Math.abs(p.y) < 0.985; });
+    if (ok) hi = mid; else lo = mid;
+  }
+  cam.position.copy(camDir).multiplyScalar(hi); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+}
+
+function tablePoint(ev, y = 0) {
+  const r = $("#dd-canvas").getBoundingClientRect();
+  const nd = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(nd, cam);
+  const p = new THREE.Vector3(); ground.constant = -y;
+  if (!raycaster.ray.intersectPlane(ground, p)) return null;
+  p.x = clamp(p.x, -TW / 2 + 1.8, TW / 2 - 1.8); p.z = clamp(p.z, -TD / 2 + 1.8, TD / 2 - 1.8); return p;
+}
+
+/* ═════ dados: malha + material ═════ */
+const animTime = { value: 0 };
+let blackTex = null;
+async function getMaterial(kind) {
+  const st = effStyle(kind);
+  await ensureFont(st.font);
+  const key = kind + "|" + JSON.stringify(st) + "|" + (st.img ? st.img.length : 0) + "|" + (st.font === "MinhaFonte" ? userFontVer : 0);
+  if (matCache[key]) return matCache[key];
+  const imgs = {}; if (st.fill === "image" && st.img) imgs[st.img] = await loadImg(st.img);
+  const at = painter.paintAtlas(kind, st, imgs);
+  const tex = new THREE.CanvasTexture(at.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const f = st.finish;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: f === "matte" ? 0.88 : f === "metal" ? 0.3 : 0.28, metalness: f === "metal" ? 0.8 : f === "matte" ? 0 : 0.05, envMapIntensity: f === "metal" ? 1.25 : 0.75 });
+  if (st.animFill || st.animNum) {      /* cores trocando: matiz do fundo e/ou números arco-íris, feito na GPU */
+    let mask;
+    if (st.animNum) { const mk = painter.paintAtlas(kind, st, imgs, true); mask = new THREE.CanvasTexture(mk.canvas); mask.colorSpace = THREE.NoColorSpace; }
+    else { blackTex = blackTex || (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })(); mask = blackTex; }
+    const U = { uSpd: { value: Number(st.animSpeed) || 1 }, uF: { value: st.animFill ? 1 : 0 }, uN: { value: st.animNum ? 1 : 0 }, uMask: { value: mask } };
+    mat.userData.mask = st.animNum ? mask : null;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = animTime; Object.assign(sh.uniforms, U);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime; uniform float uSpd; uniform float uF; uniform float uN; uniform sampler2D uMask;\nvec3 dcRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a), sa = sin(a); return c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca); }")
+        .replace("#include <map_fragment>", `#include <map_fragment>
+        #ifdef USE_MAP
+        { float m = texture2D(uMask, vMapUv).r; vec3 o = diffuseColor.rgb;
+          vec3 bg = uF > 0.5 ? dcRot(o, uTime * uSpd * 0.8) : o;
+          vec3 rb = 0.5 + 0.5 * cos(6.28318 * (uTime * uSpd * 0.14 + vec3(0.0, 0.33, 0.67)));
+          float lum = dot(o, vec3(0.3, 0.59, 0.11));
+          vec3 nm = uN > 0.5 ? rb * (0.45 + 1.3 * lum) : bg;
+          diffuseColor.rgb = mix(bg, nm, m); }
+        #endif`);
+    };
+    mat.customProgramCacheKey = () => "dcanim";
+  }
+  const keys = Object.keys(matCache); if (keys.length > 40) { const old = matCache[keys[0]]; old.map.dispose(); if (old.userData.mask) old.userData.mask.dispose(); old.dispose(); delete matCache[keys[0]]; }
+  return (matCache[key] = mat);
+}
+const geoCache = {};
+function getGeo(kind) { return geoCache[kind] || (geoCache[kind] = painter.getLayout(kind).geo); }
+
+async function makeDieMesh(kind) {
+  const m = new THREE.Mesh(getGeo(kind), await getMaterial(kind)); m.castShadow = true; m.receiveShadow = false; return m;
+}
+function removeDice() {
+  dice.forEach((d) => { scene.remove(d.mesh); if (d.body) world.world.removeBody(d.body); if (d.ownMat) d.ownMat.dispose(); });
+  dice = []; $("#dd-badges").innerHTML = "";
+}
+
+/* especificação dos dados da rolagem (grupos A/B para vantagem/desvantagem) */
+function buildSpecs() {
+  const specs = [], groups = 1;
+  for (let g = 0; g < groups; g++) for (const k of KINDS) for (let i = 0; i < (cfg.pool[k] || 0); i++) {
+    if (k === "d100") { const pid = g + "-" + i + "-" + specs.length; specs.push({ kind: "d100t", group: g, pair: pid, label: "d100" }, { kind: "d100u", group: g, pair: pid, label: "d100" }); }
+    else specs.push({ kind: k, group: g, label: k });
+  }
+  return specs;
+}
+
+/* ═════ prévia (dados parados na mesa antes de rolar) ═════ */
+let previewToken = 0, hold = null;   // hold: {x,z} cluster seguindo o dedo
+function previewPositions(n) {
+  const gap = 3.5, perRow = Math.max(1, Math.floor((TW - 3) / gap)), rows = Math.ceil(n / perRow), out = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / perRow), c = i % perRow, inRow = Math.min(perRow, n - r * perRow);
+    out.push({ x: (c - (inRow - 1) / 2) * gap, z: (r - (rows - 1) / 2) * gap });
+  }
+  return out;
+}
+async function showPreview() {
+  const token = ++previewToken;
+  mode = "preview"; removeDice(); setHint();
+  const specs = buildSpecs();
+  if (!specs.length) { renderOnce(); return; }
+  const meshes = await Promise.all(specs.map((s) => makeDieMesh(s.kind)));
+  if (token !== previewToken) return;
+  const pos = previewPositions(specs.length);
+  specs.forEach((s, i) => {
+    const mesh = meshes[i]; mesh.userData.off = pos[i]; mesh.userData.ph = Math.random() * 6.28;
+    mesh.position.set(pos[i].x, 2, pos[i].z); mesh.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(mesh);
+    dice.push({ ...s, mesh, body: null, def: core.getDef(s.kind) });
+  });
+}
+function animatePreview(dt, t) {
+  const cx = hold ? hold.x : 0, cz = hold ? hold.z : 0, cy = hold ? 3.2 : 2;
+  dice.forEach((d, i) => {
+    const o = d.mesh.userData.off, k = Math.min(1, dt * 10);
+    d.mesh.position.x += (cx + o.x - d.mesh.position.x) * k; d.mesh.position.z += (cz + o.z - d.mesh.position.z) * k;
+    d.mesh.position.y += (cy + Math.sin(t * 1.6 + d.mesh.userData.ph) * 0.18 - d.mesh.position.y) * k;
+    d.mesh.rotation.y += dt * (hold ? 3 : 0.7); d.mesh.rotation.x += dt * (hold ? 2 : 0.25);
+  });
+}
+
+/* ═════ rolagem ═════ */
+let settleT = 0, nudges = 0, throwT = 0, audioCtx = null, lastClick = 0;
+function throwDice(opts) {
+  if (mode === "throwing") return;
+  const specs = buildSpecs();
+  if (!specs.length) { setMsg("Adicione pelo menos um dado."); return; }
+  if (specs.length > MAX_MESHES) { setMsg("Máximo de " + MAX_MESHES + " dados por rolagem."); return; }
+  setMsg(""); ensureAudio();
+  const token = ++previewToken;
+  Promise.all(specs.map((s) => makeDieMesh(s.kind))).then((meshes) => {
+    if (token !== previewToken) return;
+    /* aproveita a posição da prévia, se existir */
+    const prev = dice.map((d) => d.mesh.position.clone());
+    removeDice();
+    mode = "throwing"; throwT = 0; settleT = 0; nudges = 0; setHint();
+    $("#dd-roll").disabled = true;
+    const n = specs.length, dir = opts.dir.clone().setY(0).normalize(), speed = opts.speed;
+    const perRow = Math.max(1, Math.floor((TW - 3) / 3.3));
+    specs.forEach((s, i) => {
+      const def = core.getDef(s.kind), mesh = meshes[i], body = core.makeBody(def, world.mats.dice);
+      let p;
+      if (opts.origin) { const a = i * 2.4, r = 1.75 * Math.sqrt(i); p = new THREE.Vector3(opts.origin.x + Math.cos(a) * r, 3.2 + i * 0.55, opts.origin.z + Math.sin(a) * r); }
+      else if (prev[i] && opts.fromPreview) p = prev[i].clone().setY(3 + i * 0.4);
+      else { const r = Math.floor(i / perRow), c = i % perRow, inRow = Math.min(perRow, n - r * perRow); p = new THREE.Vector3((c - (inRow - 1) / 2) * 3.3, 3 + r * 1.1 + c * 0.2, TD / 2 - 2.2 - r * 3.1); }
+      p.x = clamp(p.x, -TW / 2 + 1.5, TW / 2 - 1.5); p.z = clamp(p.z, -TD / 2 + 1.5, TD / 2 - 1.5);
+      body.position.set(p.x, p.y, p.z);
+      body.quaternion.setFromEuler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28));
+      const sp = speed * rnd(0.88, 1.12), jit = rnd(-0.18, 0.18), cs = Math.cos(jit), sn = Math.sin(jit);
+      body.velocity.set((dir.x * cs - dir.z * sn) * sp, rnd(-1, 3), (dir.x * sn + dir.z * cs) * sp);
+      const spin = 14 + speed * 1.1;
+      body.angularVelocity.set(rnd(-spin, spin), rnd(-spin, spin), rnd(-spin, spin));
+      body.addEventListener("collide", (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.2) clickSound(v, e.body.mass === 0); });
+      world.world.addBody(body); scene.add(mesh);
+      dice.push({ ...s, mesh, body, def });
+    });
+    updateMeshes();
+  });
+}
+
+function updateMeshes() { dice.forEach((d) => { if (d.body) { d.mesh.position.copy(d.body.position); d.mesh.quaternion.copy(d.body.quaternion); } }); }
+const readOf = (d) => core.readDie(d.def, d.mesh.quaternion);
+
+function stepThrow(dt) {
+  throwT += dt; world.world.step(1 / 60, dt, 4); updateMeshes();
+  for (const d of dice) {  /* resgata dados que escaparam */
+    const p = d.body.position;
+    if (p.y < -1.5 || Math.abs(p.x) > TW / 2 + 1 || Math.abs(p.z) > TD / 2 + 1) { d.body.position.set(rnd(-2, 2), 4, rnd(-1, 1)); d.body.velocity.set(rnd(-3, 3), 2, rnd(-3, 3)); d.body.wakeUp(); }
+  }
+  const asleep = dice.every((d) => d.body.sleepState === CANNON.Body.SLEEPING);
+  if (asleep) {
+    settleT += dt;
+    if (settleT > 0.15) {
+      const bad = dice.filter((d) => readOf(d).flat < 0.985);
+      if (bad.length && nudges < 4 && throwT < 11) {
+        nudges++; settleT = 0;
+        bad.forEach((d) => { d.body.wakeUp(); d.body.velocity.set(rnd(-2, 2), rnd(7, 10), rnd(-2, 2)); d.body.angularVelocity.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); });
+      } else finishThrow();
+    }
+  } else settleT = 0;
+  if (throwT > 14 && mode === "throwing") finishThrow();
+}
+
+function finishThrow() {
+  mode = "result";
+  dice.forEach((d) => { d.read = readOf(d); if (d.body) { world.world.removeBody(d.body); d.body = null; } });
+  const items = [], seen = {};
+  dice.forEach((d) => {
+    if (d.pair) {
+      if (seen[d.pair]) return; seen[d.pair] = 1;
+      const t = dice.find((x) => x.pair === d.pair && x.kind === "d100t"), u = dice.find((x) => x.pair === d.pair && x.kind === "d100u");
+      let v = t.read.value + u.read.value; if (v === 0) v = 100;
+      items.push({ k: "d100", v, a: t, b: u, off: false });
+    } else items.push({ k: d.kind, v: d.read.value, a: d, off: false });
+  });
+  const keep = clamp(Number(cfg.keep) || 1, 1, 19);
+  if (cfg.mode !== "normal") {          /* vantagem/desvantagem: de cada tipo de dado, conta só os N maiores/menores */
+    KINDS.forEach((k) => {
+      const list = items.filter((i) => i.k === k);
+      if (list.length <= keep) return;
+      list.slice().sort((x, y) => (cfg.mode === "high" ? y.v - x.v : x.v - y.v)).slice(keep).forEach((i) => { i.off = true; });
+    });
+  }
+  const sum = items.filter((i) => !i.off).reduce((n, i) => n + i.v, 0);
+  const mod = Number(cfg.mod) || 0, total = sum + mod;
+  items.forEach((i) => { i.a.off = i.off; if (i.b) i.b.off = i.off; });
+  dice.filter((d) => d.off).forEach((d) => { d.ownMat = d.mesh.material.clone(); d.ownMat.transparent = true; d.ownMat.opacity = 0.38; d.mesh.material = d.ownMat; d.mesh.castShadow = false; });
+  const expr = KINDS.filter((k) => cfg.pool[k]).map((k) => cfg.pool[k] + k).join(" + ") + (mod ? (mod > 0 ? " + " : " − ") + Math.abs(mod) : "");
+  const rec = { who: who.name, charId: who.charId || null, uid: user ? user.uid : null, ts: Date.now(), expr, mode: cfg.mode, keep, mod, kept: 0, total, groups: [{ total: sum, dice: items.map((i) => (i.off ? { k: i.k, v: i.v, x: 1 } : { k: i.k, v: i.v })) }] };
+  lastResult = rec; renderResult(rec); placeBadges(items);
+  $("#dd-roll").disabled = false; setHint();
+  publish(rec);
+}
+
+/* selos com o valor sobre cada dado */
+let badgeData = [];
+function placeBadges(items) {
+  if (items) {
+    badgeData = items.map((it) => {
+      const pa = it.a.mesh.position, pb = it.b ? it.b.mesh.position : pa;
+      return { pos: new THREE.Vector3((pa.x + pb.x) / 2, Math.max(pa.y, pb.y) + 1.6, (pa.z + pb.z) / 2), v: it.v, dim: it.off };
+    });
+  }
+  const box = $("#dd-badges"); box.innerHTML = "";
+  badgeData.forEach((b) => {
+    const p = b.pos.clone().project(cam), el = document.createElement("div");
+    el.className = "dd-badge" + (b.dim ? " dim" : ""); el.textContent = b.v;
+    el.style.left = (p.x * 0.5 + 0.5) * cw + "px"; el.style.top = (-p.y * 0.5 + 0.5) * ch + "px"; box.appendChild(el);
+  });
+}
+
+/* ═════ som ═════ */
+function ensureAudio() { if (!cfg.sound) return; try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); } catch { audioCtx = null; } }
+function clickSound(v, hard) {
+  if (!cfg.sound || !audioCtx) return;
+  const now = audioCtx.currentTime; if (now - lastClick < 0.03) return; lastClick = now;
+  const len = 0.05, buf = audioCtx.createBuffer(1, audioCtx.sampleRate * len, audioCtx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const src = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  src.buffer = buf; f.type = "bandpass"; f.frequency.value = (hard ? 1500 : 2300) + rnd(-500, 700); f.Q.value = 1.1;
+  g.gain.value = clamp(v / 22, 0.02, 0.5); src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start();
+}
+
+/* ═════ ponteiro: arrastar/soltar para jogar ═════ */
+function bindPointer(canvas) {
+  let down = null, samples = [];
+  canvas.addEventListener("pointerdown", async (e) => {
+    if (mode === "throwing" || e.button > 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    if (mode === "result") { await showPreview(); }
+    if (!dice.length) { setMsg("Adicione dados à rolagem primeiro."); return; }
+    const p = tablePoint(e); if (!p) return;
+    down = { x: e.clientX, y: e.clientY, t: performance.now() }; samples = [{ t: down.t, p }]; hold = { x: p.x, z: p.z };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!down) return; const p = tablePoint(e); if (!p) return;
+    hold = { x: p.x, z: p.z }; samples.push({ t: performance.now(), p }); if (samples.length > 14) samples.shift();
+  });
+  const up = (e) => {
+    if (!down) return; const d = down; down = null;
+    const now = performance.now(), moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    const recent = samples.filter((s) => now - s.t < 110); const a = recent[0] || samples[0], b = samples[samples.length - 1];
+    const dtm = Math.max(16, b.t - a.t) / 1000, v = new THREE.Vector3((b.p.x - a.p.x) / dtm, 0, (b.p.z - a.p.z) / dtm);
+    const origin = hold ? new THREE.Vector3(hold.x, 0, hold.z) : null; hold = null;
+    if (moved < 14 && now - d.t < 500) {            /* toque: joga em direção ao ponto tocado */
+      const t = b.p, from = new THREE.Vector3(0, 0, TD / 2 - 2), dir = t.clone().sub(from);
+      throwDice({ dir: dir.lengthSq() < 1 ? new THREE.Vector3(0, 0, -1) : dir, speed: clamp(10 + dir.length() * 1.1, 12, 24) });
+    } else {                                         /* arremesso com o dedo/mouse */
+      const sp = v.length();
+      if (sp < 2) { throwDice({ dir: new THREE.Vector3(rnd(-.3, .3), 0, -1), speed: 14 }); return; }
+      throwDice({ dir: v, speed: clamp(sp * 0.7, 12, 28), origin, fromPreview: true });
+    }
+  };
+  canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", () => { down = null; hold = null; });
+}
+
+/* ═════ loop ═════ */
+function renderOnce() { if (renderer) renderer.render(scene, cam); }
+function tick(now) {
+  if (overlay.hidden) { rafId = 0; return; }
+  rafId = requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
+  animTime.value = now / 1000;
+  if (mode === "throwing") stepThrow(dt); else if (mode === "preview") animatePreview(dt, now / 1000);
+  renderer.render(scene, cam);
+}
+
+/* ═════ UI ═════ */
+function polyIcon(k) {
+  const n = { d4: 3, d6: 4, d8: 4, d10: 5, d12: 6, d20: 6, d24: 7, d30: 8, d100: 10 }[k], rot = { d4: -90, d6: 45, d8: 0, d10: -90, d12: -90, d20: 0 }[k] ?? -90;
+  let pts = ""; for (let i = 0; i < n; i++) { const a = (rot + i * 360 / n) * Math.PI / 180; pts += (20 + 16 * Math.cos(a)).toFixed(1) + "," + (20 + 16 * Math.sin(a)).toFixed(1) + " "; }
+  return '<svg viewBox="0 0 40 40"><polygon points="' + pts + '"/></svg>';
+}
+function setHint() {
+  const h = $("#dd-hint"); if (!h) return;
+  h.textContent = mode === "throwing" ? "Rolando…" : "Arraste e solte para arremessar · toque na mesa · ou use “Rolar dados”.";
+}
+function setMsg(t) { const m = $("#dd-msg"); if (m) m.textContent = t || ""; }
+
+function buildUI() {
+  const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+  overlay = document.createElement("div"); overlay.id = "dd-overlay"; overlay.className = "dd-overlay"; overlay.hidden = true;
+  overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true"); overlay.setAttribute("aria-label", "Mesa de dados 3D");
+  overlay.innerHTML = `
+  <div class="dd-top"><h2>🎲 Mesa de Dados</h2><button class="dd-x" id="dd-close" aria-label="Fechar">✕ Fechar</button></div>
+  <div class="dd-main">
+    <div class="dd-stagecol">
+      <div class="dd-stage">
+        <canvas id="dd-canvas" aria-label="Mesa de dados 3D"></canvas>
+        <div class="dd-badges" id="dd-badges"></div>
+        <div class="dd-hint" id="dd-hint"></div>
+        <div class="dd-loading" id="dd-loading">Carregando a mesa 3D…</div>
+      </div>
+    </div>
+    <div class="dd-side">
+      <div class="dd-card"><h3>Dados da rolagem</h3><div class="dd-pool" id="dd-pool"></div><div class="dd-msg" id="dd-msg"></div></div>
+      <div class="dd-card"><div class="dd-row" style="margin-bottom:8px"><div class="dd-seg" id="dd-mode" style="flex:1"><button data-m="normal">Somar tudo</button><button data-m="high">Vantagem</button><button data-m="low">Desvantagem</button></div></div>
+        <div class="dd-row" id="dd-keepw" style="margin-bottom:8px" hidden><div class="dd-step"><span id="dd-keeplbl">Manter o maior</span><button id="dd-km" aria-label="Manter menos dados">−</button><output id="dd-kv">1</output><button id="dd-kp" aria-label="Manter mais dados">+</button></div></div>
+        <div class="dd-detail" id="dd-modehint" style="margin-bottom:8px"></div>
+        <div class="dd-row" style="justify-content:space-between">
+          <div class="dd-step"><span>Mod.</span><button id="dd-mm" aria-label="Diminuir modificador">−</button><output id="dd-mv">0</output><button id="dd-mp" aria-label="Aumentar modificador">+</button></div>
+          <button class="dd-btn" id="dd-snd" title="Som"></button><button class="dd-btn" id="dd-clr">Zerar</button>
+        </div>
+        <div class="dd-row" style="margin-top:10px"><button class="dd-btn primary" id="dd-roll" style="flex:1;font-size:.95rem;min-height:46px">🎲 Rolar dados</button></div></div>
+      <div class="dd-card dd-res" id="dd-res"><div class="dd-empty">Nenhuma rolagem ainda.</div></div>
+      <details class="dd-card dd-cust"><summary>Personalizar dados</summary><div id="dd-cust"></div></details>
+      <details class="dd-card"><summary id="dd-hsum">Histórico</summary><div class="dd-hist" id="dd-hist"></div><div id="dd-hbtn"></div></details>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  /* pool */
+  $("#dd-pool").innerHTML = KINDS.map((k) => `<div class="dd-tile" data-k="${k}" role="button" tabindex="0" aria-label="Adicionar ${k}">${polyIcon(k)}<b>${k === "d100" ? "d100 (%)" : k}</b><span class="dd-cnt" hidden></span><button class="dd-sub" data-sub="${k}" hidden aria-label="Remover ${k}">−</button></div>`).join("");
+  $("#dd-pool").addEventListener("click", (e) => {
+    const sub = e.target.closest("[data-sub]"); if (sub) { e.stopPropagation(); changePool(sub.dataset.sub, -1); return; }
+    const t = e.target.closest(".dd-tile"); if (t) changePool(t.dataset.k, 1);
+  });
+  $("#dd-mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (!setMode(b.dataset.m)) return; });
+  $("#dd-mm").onclick = () => setMod(-1); $("#dd-mp").onclick = () => setMod(1);
+  $("#dd-km").onclick = () => setKeep(-1); $("#dd-kp").onclick = () => setKeep(1);
+  $("#dd-snd").onclick = () => { cfg.sound = !cfg.sound; save(); refreshControls(); if (cfg.sound) ensureAudio(); };
+  $("#dd-clr").onclick = () => { cfg.pool = {}; cfg.mod = 0; save(); refreshControls(); poolChanged(); };
+  $("#dd-roll").onclick = () => throwDice({ dir: new THREE.Vector3(rnd(-.35, .35), 0, -1), speed: rnd(15, 21) });
+  $("#dd-close").onclick = close;
+  overlay.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); else if ((e.key === "r" || e.key === "R") && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); $("#dd-roll").click(); } });
+  buildCustomizer(); built = true;
+}
+
+function changePool(k, d) {
+  const cur = cfg.pool[k] || 0, next = clamp(cur + d, 0, 20);
+  if (next === cur) return;
+  const keep = cfg.pool[k]; cfg.pool[k] = next; if (!next) delete cfg.pool[k];
+  if (d > 0 && poolMeshCount() > MAX_MESHES) { if (keep) cfg.pool[k] = keep; else delete cfg.pool[k]; setMsg("Máximo de " + MAX_MESHES + " dados na mesa."); return; }
+  setMsg(""); save(); refreshControls(); poolChanged();
+}
+function setMode(m) {
+  cfg.mode = m;
+  /* atalho: vantagem/desvantagem com um único dado na mesa vira 2 dados (clássico 2d20) */
+  const kinds = KINDS.filter((k) => cfg.pool[k]);
+  if (m !== "normal" && kinds.length === 1 && cfg.pool[kinds[0]] === 1 && poolMeshCount() * 2 <= MAX_MESHES) cfg.pool[kinds[0]] = 2;
+  setMsg(""); save(); refreshControls(); poolChanged(); return true;
+}
+function setKeep(d) { cfg.keep = clamp((Number(cfg.keep) || 1) + d, 1, 19); save(); refreshControls(); }
+function setMod(d) { cfg.mod = clamp((Number(cfg.mod) || 0) + d, -50, 50); save(); refreshControls(); }
+let poolTimer = 0;
+function poolChanged() { clearTimeout(poolTimer); poolTimer = setTimeout(() => { if (mode !== "throwing" && renderer) showPreview(); }, 60); }
+
+function refreshControls() {
+  $$("#dd-pool .dd-tile").forEach((t) => {
+    const n = cfg.pool[t.dataset.k] || 0; t.classList.toggle("has", n > 0);
+    const c = $(".dd-cnt", t), s = $(".dd-sub", t); c.hidden = s.hidden = !n; c.textContent = n;
+  });
+  $$("#dd-mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === cfg.mode));
+  $("#dd-mv").textContent = (cfg.mod > 0 ? "+" : "") + cfg.mod;
+  const kp = cfg.keep || 1, hi = cfg.mode === "high";
+  $("#dd-keepw").hidden = cfg.mode === "normal"; $("#dd-kv").textContent = kp;
+  $("#dd-keeplbl").textContent = kp === 1 ? (hi ? "Contar o maior" : "Contar o menor") : "Contar os " + kp + (hi ? " maiores" : " menores");
+  $("#dd-modehint").textContent = cfg.mode === "normal" ? "Soma todos os dados." : "De cada tipo de dado, só conta " + (kp === 1 ? "o " + (hi ? "maior" : "menor") : "os " + kp + (hi ? " maiores" : " menores")) + ". Ex.: 5d20 → " + (kp === 1 ? "vale um só dado" : "valem " + kp + " dados") + ".";
+  const sb = $("#dd-snd"); sb.textContent = cfg.sound ? "🔊 Som" : "🔇 Mudo"; sb.classList.toggle("on", cfg.sound);
+}
+function $$(s, r = document) { return [...r.querySelectorAll(s)]; }
+
+/* resultado */
+function modeLabel(r) {
+  const k = r.keep || 1, m = r.mode === "adv" ? "high" : r.mode === "dis" ? "low" : r.mode;
+  if (m === "high") return k === 1 ? "Vantagem · conta o maior" : "Vantagem · contam os " + k + " maiores";
+  if (m === "low") return k === 1 ? "Desvantagem · conta o menor" : "Desvantagem · contam os " + k + " menores";
+  return "";
+}
+function renderResult(rec) {
+  const dice = rec.groups[0].dice, ml = modeLabel(rec);
+  const chips = dice.map((d) => `<span class="dd-chip ${d.x ? "off" : ""}"><small>${d.k}</small>${d.v}</span>`).join("");
+  const kept = dice.filter((d) => !d.x).map((d) => d.v), drop = dice.filter((d) => d.x).map((d) => d.v);
+  $("#dd-res").innerHTML = `<div class="head">🎲 ${esc(rec.expr)}${ml ? " · " + ml : ""}</div><div class="dd-chips">${chips}</div><div class="dd-total">Total: ${rec.total}</div><div class="dd-detail">${esc(kept.join(" + "))}${rec.mod ? (rec.mod > 0 ? " + " : " − ") + Math.abs(rec.mod) : ""} = ${rec.total}${drop.length ? "<br>Descartados: " + esc(drop.join(", ")) : ""}</div>`;
+}
+
+/* ═════ personalização ═════ */
+function curStyleObj() { return cfg.target === "all" ? (cfg.styles.all = cfg.styles.all || {}) : (cfg.styles[cfg.target] = cfg.styles[cfg.target] || {}); }
+function fontOptions() {
+  return Object.entries(FONT_GROUPS).map(([g, list]) => `<optgroup label="${g}">${list.map((f) => `<option value="${f}">${f}</option>`).join("")}</optgroup>`).join("")
+    + `<optgroup label="Minha fonte"><option value="MinhaFonte" ${userFontOk ? "" : "disabled"}>★ Minha fonte enviada</option></optgroup>`;
+}
+function buildCustomizer() {
+  const box = $("#dd-cust");
+  box.innerHTML = `
+  <div class="dd-presets" id="dd-presets">${Object.keys(PRESETS).map((p) => `<button class="dd-btn" data-p="${p}">${p}</button>`).join("")}</div>
+  <div class="dd-row" style="margin-top:10px"><label>Aplicar a<select id="dc-target"><option value="all">Todos os dados</option>${KINDS.map((k) => `<option value="${k}">${k}</option>`).join("")}</select></label>
+    <label>Mesa<select id="dc-table">${Object.entries(TABLES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("")}</select></label></div>
+  <div class="dd-seg" id="dc-fill" style="margin-top:10px"><button data-f="solid">Cor</button><button data-f="gradient">Degradê</button><button data-f="pattern">Padrão RPG</button><button data-f="image">Textura</button></div>
+  <div class="dd-row" style="margin-top:8px"><label>Cor 1<input type="color" id="dc-c1"></label><label id="dc-c2w">Cor 2<input type="color" id="dc-c2"></label></div>
+  <div class="dd-row" style="margin-top:8px"><label id="dc-angw">Ângulo do degradê<input type="range" id="dc-ang" min="0" max="360"></label>
+    <label id="dc-patw">Padrão<select id="dc-pat">${Object.entries(PATTERN_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label></div>
+  <div id="dc-imgw" style="margin-top:8px">
+    <div class="dd-row"><label>Enviar uma imagem sua (textura)<input type="file" id="dc-img" accept="image/*"></label><button class="dd-btn" id="dc-imgx">Remover</button></div>
+    <div class="dd-row" style="margin-top:8px"><label>Misturar com a Cor 1<input type="range" id="dc-tint" min="0" max="85"></label></div>
+    <details class="dd-pad"><summary>✏️ Desenhar minha própria textura</summary>
+      <canvas id="dp-cv" width="256" height="256" aria-label="Quadro de desenho da textura"></canvas>
+      <div class="dd-row"><label>Cor do pincel<input type="color" id="dp-col" value="#e2c286"></label><label>Tamanho<input type="range" id="dp-size" min="2" max="60" value="10"></label></div>
+      <div class="dd-row" style="margin-top:6px"><button class="dd-btn on" id="dp-brush">Pincel</button><button class="dd-btn" id="dp-eraser">Borracha</button><label class="dd-chk"><input type="checkbox" id="dp-sym"> Simetria (4 lados)</label></div>
+      <div class="dd-row" style="margin-top:6px"><button class="dd-btn" id="dp-bg">Preencher fundo</button><button class="dd-btn" id="dp-clear">Limpar</button><button class="dd-btn primary" id="dp-use">Usar no dado</button></div>
+    </details>
+  </div>
+  <div class="dd-card" style="margin-top:10px;padding:8px 10px"><h3 style="margin-bottom:6px">Cores animadas</h3>
+    <div class="dd-row"><label class="dd-chk"><input type="checkbox" id="dc-af"> Fundo trocando de cor</label><label class="dd-chk"><input type="checkbox" id="dc-an"> Números arco-íris</label></div>
+    <div class="dd-row" style="margin-top:6px"><label>Velocidade<input type="range" id="dc-spd" min="20" max="300"></label></div></div>
+  <div class="dd-row" style="margin-top:8px"><label>Cor do número<input type="color" id="dc-num"></label><label>Contorno<input type="color" id="dc-out"></label></div>
+  <div class="dd-row" style="margin-top:8px"><label>Fonte<select id="dc-font">${fontOptions()}</select></label>
+    <label>Acabamento<select id="dc-fin"><option value="plastic">Plástico brilhante</option><option value="matte">Fosco</option><option value="metal">Metálico</option></select></label></div>
+  <div class="dd-row" style="margin-top:8px"><label>Enviar sua própria fonte (.ttf .otf .woff .woff2)<input type="file" id="dc-fontfile" accept=".ttf,.otf,.woff,.woff2,font/*"></label></div>
+  <div class="dd-row" style="margin-top:8px"><label>Tamanho do número<input type="range" id="dc-fs" min="60" max="130"></label></div>
+  <div class="dd-row" style="margin-top:10px"><button class="dd-btn" id="dc-reset">Restaurar este estilo</button></div>
+  <div class="dd-detail" style="margin-top:6px">Suas texturas, fontes e cores ficam salvas só neste aparelho; os outros jogadores veem apenas os números.</div>`;
+  let t = 0; const apply = () => { clearTimeout(t); t = setTimeout(() => { save(); if (mode !== "throwing") showPreview(); }, 140); };
+  const set = (patch) => { Object.assign(curStyleObj(), patch); syncCustomizer(); apply(); };
+  $("#dd-presets").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (b) set(Object.assign({ img: null, tint: 0, animFill: false, animNum: false }, PRESETS[b.dataset.p])); });
+  $("#dc-target").onchange = (e) => { cfg.target = e.target.value; syncCustomizer(); };
+  $("#dc-table").onchange = (e) => { cfg.table = e.target.value; save(); applyTable(); renderOnce(); };
+  $("#dc-fill").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) set({ fill: b.dataset.f }); });
+  $("#dc-c1").oninput = (e) => set({ c1: e.target.value }); $("#dc-c2").oninput = (e) => set({ c2: e.target.value });
+  $("#dc-ang").oninput = (e) => set({ angle: +e.target.value }); $("#dc-pat").onchange = (e) => set({ pattern: e.target.value });
+  $("#dc-num").oninput = (e) => set({ num: e.target.value }); $("#dc-out").oninput = (e) => set({ outline: e.target.value });
+  $("#dc-font").onchange = (e) => set({ font: e.target.value }); $("#dc-fin").onchange = (e) => set({ finish: e.target.value });
+  $("#dc-fs").oninput = (e) => set({ fscale: +e.target.value / 100 }); $("#dc-tint").oninput = (e) => set({ tint: +e.target.value / 100 });
+  $("#dc-af").onchange = (e) => set({ animFill: e.target.checked }); $("#dc-an").onchange = (e) => set({ animNum: e.target.checked });
+  $("#dc-spd").oninput = (e) => set({ animSpeed: +e.target.value / 100 });
+  $("#dc-img").onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const im = new Image(), url = URL.createObjectURL(f);
+    im.onload = () => { const c = document.createElement("canvas"), k = Math.min(1, 512 / Math.max(im.width, im.height)); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); set({ fill: "image", img: c.toDataURL("image/jpeg", 0.82) }); };
+    im.src = url;
+  };
+  $("#dc-imgx").onclick = () => set({ img: null, fill: "gradient" });
+  $("#dc-reset").onclick = () => { if (cfg.target === "all") cfg.styles.all = {}; else delete cfg.styles[cfg.target]; syncCustomizer(); apply(); };
+  $("#dc-fontfile").onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 1500000) { setMsg("Fonte muito grande (máximo 1,5 MB)."); return; }
+    const rd = new FileReader();
+    rd.onload = async () => {
+      if (!(await registerUserFont(rd.result))) { setMsg("Não foi possível ler esse arquivo de fonte."); return; }
+      try { localStorage.setItem(FONT_LS, rd.result); } catch { setMsg("Fonte carregada, mas grande demais para ficar salva neste aparelho."); }
+      userFontPromise = Promise.resolve(true); $("#dc-font option[value=MinhaFonte]").disabled = false; set({ font: "MinhaFonte" });
+    };
+    rd.readAsDataURL(f);
+  };
+  /* quadro para desenhar a própria textura */
+  const pad = $("#dp-cv"), pg = pad.getContext("2d"); let padBg = "#1a0a0e", tool = "brush", drawing = false, lastP = null;
+  pg.fillStyle = padBg; pg.fillRect(0, 0, 256, 256);
+  const pp = (e) => { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * 256 / r.width, y: (e.clientY - r.top) * 256 / r.height }; };
+  const seg = (a, b) => {
+    pg.lineCap = pg.lineJoin = "round"; pg.lineWidth = +$("#dp-size").value; pg.strokeStyle = tool === "eraser" ? padBg : $("#dp-col").value;
+    const sym = $("#dp-sym").checked, ax = sym ? [1, -1] : [1];
+    ax.forEach((sx) => ax.forEach((sy) => { const X = (v) => (sx > 0 ? v : 256 - v), Y = (v) => (sy > 0 ? v : 256 - v); pg.beginPath(); pg.moveTo(X(a.x), Y(a.y)); pg.lineTo(X(b.x) + 0.01, Y(b.y)); pg.stroke(); }));
+  };
+  pad.addEventListener("pointerdown", (e) => { pad.setPointerCapture(e.pointerId); drawing = true; lastP = pp(e); seg(lastP, lastP); });
+  pad.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pp(e); seg(lastP, p); lastP = p; });
+  const endDraw = () => { drawing = false; }; pad.addEventListener("pointerup", endDraw); pad.addEventListener("pointercancel", endDraw);
+  const pickTool = (tl) => { tool = tl; $("#dp-brush").classList.toggle("on", tl === "brush"); $("#dp-eraser").classList.toggle("on", tl === "eraser"); };
+  $("#dp-brush").onclick = () => pickTool("brush"); $("#dp-eraser").onclick = () => pickTool("eraser");
+  $("#dp-bg").onclick = () => { padBg = $("#dp-col").value; pg.fillStyle = padBg; pg.fillRect(0, 0, 256, 256); };
+  $("#dp-clear").onclick = () => { pg.fillStyle = padBg; pg.fillRect(0, 0, 256, 256); };
+  $("#dp-use").onclick = () => set({ fill: "image", img: pad.toDataURL("image/png") });
+}
+function syncCustomizer() {
+  if (!painter) return;
+  const st = effStyle(cfg.target === "all" ? "d20" : cfg.target);
+  $("#dc-target").value = cfg.target; $("#dc-table").value = cfg.table;
+  $$("#dc-fill button").forEach((b) => b.classList.toggle("on", b.dataset.f === st.fill));
+  $("#dc-c1").value = st.c1; $("#dc-c2").value = st.c2; $("#dc-ang").value = st.angle; $("#dc-pat").value = st.pattern;
+  $("#dc-num").value = st.num; $("#dc-out").value = st.outline; $("#dc-font").value = st.font; $("#dc-fin").value = st.finish; $("#dc-fs").value = Math.round((st.fscale || 1) * 100);
+  $("#dc-tint").value = Math.round((st.tint || 0) * 100); $("#dc-af").checked = !!st.animFill; $("#dc-an").checked = !!st.animNum; $("#dc-spd").value = Math.round((st.animSpeed || 1) * 100);
+  $("#dc-c2w").style.display = st.fill === "solid" || st.fill === "image" ? "none" : "";
+  $("#dc-angw").style.display = st.fill === "gradient" || st.fill === "pattern" ? "" : "none";
+  $("#dc-patw").style.display = st.fill === "pattern" ? "" : "none";
+  $("#dc-imgw").style.display = st.fill === "image" ? "" : "none";
+}
+
+/* ═════ Firebase: histórico + envio ao Mestre ═════ */
+function toast(text) {
+  const t = document.createElement("div"); t.className = "dd-toast"; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 6500);
+}
+function renderHistory() {
+  const box = $("#dd-hist"); if (!box) return;
+  const list = history.slice().sort((a, b) => b.ts - a.ts).slice(0, 40);
+  $("#dd-hsum").textContent = isMaster ? "Histórico · todos os jogadores" : "Histórico · minhas rolagens";
+  box.innerHTML = list.length ? list.map((r) => {
+    const tm = new Date(r.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const md = modeLabel(r) ? " · " + modeLabel(r).split(" · ")[0].toLowerCase() : "";
+    const det = (r.groups || []).map((g) => g.dice.map((d) => (d.x ? "(" + d.v + ")" : d.v)).join("+")).join(" | ");
+    return `<div class="dd-hrow"><div>${isMaster ? "<b style='font:700 .76rem Cinzel;color:#e2c286'>" + esc(r.who) + "</b> · " : ""}${esc(r.expr)}${md}</div><b>${r.total}</b><span>${tm} · ${esc(det)}</span></div>`;
+  }).join("") : '<div class="dd-empty">Sem rolagens ainda.</div>';
+  const hb = $("#dd-hbtn"); hb.innerHTML = isMaster && list.length ? '<button class="dd-btn" id="dd-hclr" style="margin-top:8px;width:100%">Limpar histórico (todos)</button>' : "";
+  if (isMaster && list.length) $("#dd-hclr").onclick = async () => { if (!confirm("Apagar o histórico de rolagens de todos?")) return; try { await set(ref(db, "diceInbox"), null); await set(ref(db, "diceRolls"), null); } catch { /* sem permissão */ } history = []; seenKeys = new Set(); renderHistory(); };
+}
+function addHistory(key, rec, live) {
+  if (seenKeys.has(key)) return; seenKeys.add(key); history.push(rec); if (built) renderHistory();
+  if (live && isMaster && user && rec.uid !== user.uid && rec.ts > listenStart - 1000) toast("🎲 " + rec.who + " rolou " + rec.expr + " → " + rec.total);
+}
+async function publish(rec) {
+  if (!user || !db) { addHistory("local-" + rec.ts, rec, false); return; }
+  if (isMaster) { addHistory("local-" + rec.ts, rec, false); return; }   /* rolagens do Mestre ficam só com ele */
+  try {
+    const key = push(ref(db, "diceRolls/" + user.uid)).key;
+    seenKeys.add(key); history.push(rec); renderHistory();
+    await update(ref(db), { ["diceRolls/" + user.uid + "/" + key]: rec, ["diceInbox/" + key]: rec });
+  } catch (e) { setMsg("Resultado não enviado ao Mestre (regras do Firebase: diceRolls / diceInbox)."); }
+}
+function startFirebase() {
+  if (fbStarted) return; const a = getApps()[0]; if (!a) { setTimeout(startFirebase, 600); return; }
+  fbStarted = true; db = getDatabase(a); const auth = getAuth(a);
+  onAuthStateChanged(auth, async (u) => {
+    user = u || null; isMaster = !!u && u.email === MASTER_EMAIL; history = []; seenKeys = new Set(); listenStart = Date.now(); who = { name: isMaster ? "Mestre" : "Jogador", charId: null };
+    if (built) renderHistory();
+    if (!u) return;
+    if (!isMaster) {
+      try {
+        let id = null; const snap = await get(ref(db, "uidToChar/" + u.uid)); id = snap.val();
+        if (id) { who.charId = id; const n = await get(ref(db, "characters/" + id + "/displayName")); const dn = n.val(); who.name = (dn ? String(dn).split(",")[0] : (window.paCatalog?.charDefs?.[id]?.name || id)); }
+        else who.name = (u.email || "Jogador").split("@")[0];
+      } catch { who.name = (u.email || "Jogador").split("@")[0]; }
+    }
+    try {
+      const q = isMaster ? query(ref(db, "diceInbox"), limitToLast(40)) : query(ref(db, "diceRolls/" + u.uid), limitToLast(30));
+      onChildAdded(q, (s) => addHistory(s.key, s.val(), true), () => { /* sem permissão: ignora */ });
+    } catch { /* ignora */ }
+  });
+}
+
+/* ═════ abrir / fechar ═════ */
+async function open() {
+  if (!built) buildUI();
+  overlay.hidden = false; document.documentElement.style.overflow = "hidden";
+  refreshControls(); renderHistory();
+  try {
+    if (!renderer) { await initScene(); syncCustomizer(); $("#dd-loading").remove(); }
+    resize(); await showPreview();
+  } catch (e) {
+    console.error(e); const l = $("#dd-loading"); if (l) l.textContent = "Não foi possível carregar a mesa 3D (verifique a conexão e se o navegador suporta WebGL).";
+    return;
+  }
+  setHint();
+  if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(tick); }
+  overlay.tabIndex = -1; overlay.focus({ preventScroll: true });
+}
+function close() { overlay.hidden = true; document.documentElement.style.overflow = ""; }
+
+window.dcDice = { open, close };
+document.addEventListener("click", (e) => { if (e.target.closest("#pa-open-dice")) { e.preventDefault(); open(); } });
+startFirebase();
+
 </script>
 <style id="fix-scroll-fps">
 html{scroll-behavior:auto!important}
