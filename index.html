@@ -5279,9 +5279,10 @@ function subscribeRoster(){
                     subscribePresenceDotFallback(id);
                     subscribeChat(id);
                     subscribeChatReads(id);
-                    const grid = document.querySelector('.master-char-grid');
+                    const grid = document.getElementById('master-players-grid');
                     if(grid && !document.getElementById('mcard-'+id)){
                         grid.insertAdjacentHTML('beforeend', buildMasterCharCard(id));
+                        groupMasterSlots();
                     }
                     if(document.getElementById('cmd-target-picker')) buildCmdTargetPicker();
                 }
@@ -5305,6 +5306,7 @@ function subscribeDeletedChars(){
                 document.getElementById('btn-'+did)?.remove();
                 document.getElementById(did)?.remove();
                 document.getElementById('mcard-'+did)?.remove();
+                groupMasterSlots();
                 if(charListeners[did]){ charListeners[did](); delete charListeners[did]; }
                 if(chatListeners[did]){ chatListeners[did](); delete chatListeners[did]; }
                 if(chatReadListeners[did]){ chatReadListeners[did](); delete chatReadListeners[did]; }
@@ -11758,6 +11760,37 @@ window.masterModCustomBar = async function(id, barId, dir){
     writeLog('MESTRE-BARRA', `"${bars[idx].name}" ${cur} → ${newVal}`, id);
 };
 
+/* ── Slots: os personagens extras ficam anexados ao card do jogador dono ── */
+const slotsFechados = new Set();
+function groupMasterSlots(){
+    const grid = document.getElementById('master-players-grid'); if(!grid) return;
+    grid.querySelectorAll('.master-char-card').forEach(card=>{
+        const id = card.id.slice(6), home = rosterData[id]?.slotOf;
+        if(!home || card.closest('.mslots')) return;
+        const homeCard = document.getElementById('mcard-'+home); if(!homeCard) return;
+        let group = document.getElementById('mplayer-'+home);
+        if(!group){
+            group = document.createElement('div'); group.id = 'mplayer-'+home; group.className = 'mplayer';
+            homeCard.replaceWith(group); group.append(homeCard);
+            const box = document.createElement('details'); box.className = 'mslots'; box.open = !slotsFechados.has(home);
+            box.append(document.createElement('summary'));
+            box.addEventListener('toggle', ()=>box.open ? slotsFechados.delete(home) : slotsFechados.add(home));
+            group.append(box);
+        }
+        const open = document.createElement('button');
+        open.type = 'button'; open.className = 'mslot-open'; open.textContent = '📖 Abrir ficha completa';
+        open.onclick = ()=>{ window.openTab(null,id); window.scrollTo({top:0}); };
+        const wrap = document.createElement('div'); wrap.className = 'mslot'; wrap.append(open, card);
+        group.querySelector('.mslots').append(wrap);
+    });
+    grid.querySelectorAll('.mslots').forEach(box=>{
+        box.querySelectorAll('.mslot').forEach(w=>{ if(!w.querySelector('.master-char-card')) w.remove(); });
+        const n = box.querySelectorAll('.mslot').length;
+        box.hidden = !n;
+        box.querySelector('summary').textContent = `↳ ${n} personagem(ns) em outro slot deste jogador`;
+    });
+}
+
 function renderMasterPanel(){
     const panel = document.getElementById('master'); if(!panel) return;
     const cardHTML = CHAR_IDS.map(id => buildMasterCharCard(id)).join('');
@@ -11862,12 +11895,13 @@ function renderMasterPanel(){
 
         <div class="master-section">
             <div class="master-section-title">Todos os Personagens</div>
-            <div class="master-char-grid">${cardHTML}</div>
+            <div class="master-char-grid" id="master-players-grid">${cardHTML}</div>
         </div>
         <div style="margin-top:40px;text-align:center;">
             <div class="master-reset" onclick="resetAll()">✦ APAGAR TODOS OS REGISTROS ✦</div>
         </div>`;
 
+    groupMasterSlots();
     buildCmdTargetPicker();
     switchCmdPanelTab(cmdPanelSelectedTab);
     cmdSetFxType('blackout', document.querySelector('#cmd-fx-type-toggle .cmd-type-btn'));
@@ -18137,6 +18171,13 @@ const $=s=>document.querySelector(s),R=document.documentElement;
 })();
 })();
 </script>
+<style id="mslots-css">
+.mplayer{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mslots{margin-left:10px;padding-left:12px;border-left:3px solid #b090ff}
+.mslots summary{cursor:pointer;padding:10px 0;color:#c9b4ff}
+.mslot{margin-bottom:12px}
+.mslot-open{width:100%;min-height:44px;margin-bottom:6px;border-radius:10px;border:1px solid rgba(0,212,255,.45);background:rgba(0,212,255,.12);color:#7fdcff;cursor:pointer}
+</style>
 <style id="pa-layer3">
 /* ═════ NÚMEROS NA FONTE PRÓPRIA ═════ */
 .status-values,.node-value,.attr-box span,.stat-card .val,.item-value,.master-bar-val,.connection-info span,#roll-dice,#roll-result,#countdown-number,.chat-unread-badge{font-family:'Abissal','Courier New',monospace !important;font-weight:400 !important;letter-spacing:.04em}
