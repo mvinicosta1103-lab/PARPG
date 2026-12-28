@@ -18839,7 +18839,7 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.dataset?.f==="file"&&t.files[0]&&ED){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");g.fillStyle="#000";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ED.img=c.toDataURL("image/jpeg",.82);setPv(ED.img)};im.onerror=()=>alert("Imagem inválida.");im.src=fr.result};fr.readAsDataURL(t.files[0])}if(t.classList.contains("npx-st"))paintCat(t.closest(".tab-content"));
   if(t.dataset?.f==="state"||t.dataset?.f==="known"){const c=$(`[data-f="${t.dataset.f}C"]`,t.closest(".npx-f"));if(c)c.style.display=t.value==="__c"?"":"none"}});
 
-/* ── Encerrar temporada: personagens escolhidos pelo Mestre viram NPCs (a ficha é copiada, nunca apagada) ── */
+/* ── Transformar em NPC (a qualquer momento, temporada opcional): personagens escolhidos pelo Mestre viram NPCs (a ficha é copiada, nunca apagada) ── */
 const pcNid=c=>"pc_"+c;
 /* foto principal da ficha, reduzida para o mesmo tamanho das fotos de NPC; vídeo é ignorado */
 function pcPhoto(c){const g=c.gallery,src=g&&Array.isArray(g.images)?g.images.find(i=>i&&i.id===g.mainImageId)?.data:"";
@@ -18849,16 +18849,15 @@ function pcPhoto(c){const g=c.gallery,src=g&&Array.isArray(g.images)?g.images.fi
 function seasonEndModal(){
   const list=ids();if(!list.length)return alert("Nenhum personagem de jogador encontrado.");
   const ss=seasons();
-  modal(`<h3>Encerrar temporada</h3><p class="npx-empty">Marque quem vira NPC. A ficha do jogador é copiada para o Catálogo de NPCs, nada é apagado.</p>
+  modal(`<h3>Transformar em NPC</h3><p class="npx-empty">Marque quem vira NPC. A ficha do jogador é copiada para o Catálogo de NPCs, nada é apagado.</p>
 <div class="npx-bar"><button data-a="tall" data-v="1">Marcar todos</button><button data-a="tall" data-v="">Desmarcar todos</button></div>
 <div class="npx-te">${list.map(c=>`<div class="npx-rel"><label class="npx-tck"><input type="checkbox" data-tc="${c}"> ${esc(nm(c))}${N[pcNid(c)]?' <span class="npx-bd">já é NPC</span>':""}</label><select data-tst="${c}" aria-label="Estado de ${esc(nm(c))}"><option${N[pcNid(c)]?.state==="Morto"?"":" selected"}>Vivo</option><option${N[pcNid(c)]?.state==="Morto"?" selected":""}>Morto</option><option>Desaparecido</option></select></div>`).join("")}</div>
-<div class="npx-f"><label class="w">Temporada que está acabando<select data-t="season">${ss.map(([k,x])=>`<option value="${k}">${esc(x.name)}</option>`).join("")}<option value="__n">+ Criar nova temporada…</option></select></label>
-<label class="w" data-t="newbox"${ss.length?' style="display:none"':""}>Nome da nova temporada<input data-t="newname" maxlength="60" value="Temporada ${ss.length+1}"></label>
+<div class="npx-f"><label class="w">Temporada do NPC (opcional)<select data-t="season"><option value="">Sem temporada</option>${ss.map(([k,x])=>`<option value="${k}">${esc(x.name)}</option>`).join("")}<option value="__n">+ Criar nova temporada…</option></select></label>
+<label class="w" data-t="newbox" style="display:none">Nome da nova temporada<input data-t="newname" maxlength="60" value="Temporada ${ss.length+1}"></label>
 <label class="ck w"><input type="checkbox" data-t="vis" checked> Revelar esses NPCs para todos os jogadores</label>
 <label class="ck w"><input type="checkbox" data-t="mem" checked> Levar memórias e relações junto (relações entram só para o Mestre)</label>
 <label class="ck w"><input type="checkbox" data-t="off"> Desativar as fichas marcadas (se for a ficha principal, o jogador não consegue entrar até você reativar)</label></div>
 <button class="pri" data-a="tsave">Transformar em NPC</button>`);
-  const sel=$('[data-t="season"]',$("#npx-md"));if(ss.length)sel.value=ss[ss.length-1][0];
 }
 let TBUSY=false;
 async function seasonEnd(btn){
@@ -18877,7 +18876,7 @@ async function seasonEnd(btn){
     if(newSeason)up[`settings/npcSeasons/${sid}`]=newSeason;
     for(const c of chosen){
       const d=(await get(ref(db,"characters/"+c))).val()||{},nid=pcNid(c),old=N[nid]||{},img=await pcPhoto(d);
-      const n={...old,name:d.displayName||nm(c),state:state[c],known:old.known||"Conhecido",season:sid,vis:vis||!!old.vis,ts:old.ts||T,fromChar:c};
+      const n={...old,name:d.displayName||nm(c),state:state[c],known:old.known||"Conhecido",season:sid||old.season||null,vis:vis||!!old.vis,ts:old.ts||T,fromChar:c};
       if(d.charClass&&!old.traits)n.traits="Classe: "+d.charClass;
       if(img)n.img=img;
       if(mem){
@@ -18897,7 +18896,7 @@ async function seasonEnd(btn){
     }
     await update(ref(db),up);
     close();alert(chosen.length+" personagem(ns) agora no Catálogo de NPCs.");
-  }catch(e){console.error("encerrar temporada",e);btn.disabled=false;btn.textContent="Transformar em NPC";alert("Não foi possível salvar. Nada foi alterado. "+(e?.message||""))}
+  }catch(e){console.error("transformar em NPC",e);btn.disabled=false;btn.textContent="Transformar em NPC";alert("Não foi possível salvar. Nada foi alterado. "+(e?.message||""))}
   finally{TBUSY=false}
 }
 document.addEventListener("click",e=>{const b=e.target.closest('[data-a="tend"],[data-a="tall"],[data-a="tsave"]');if(!b||!isM())return;
@@ -18906,7 +18905,7 @@ document.addEventListener("click",e=>{const b=e.target.closest('[data-a="tend"],
   if(b.dataset.a==="tsave")seasonEnd(b)});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset?.t==="season")$('[data-t="newbox"]',$("#npx-md")).style.display=t.value==="__n"?"":"none"});
 function injectSeasonEnd(){const g=$("#master-players-grid");if(!isM()||!g||$("#npx-tend",g.parentElement))return;
-  const b=document.createElement("div");b.id="npx-tend";b.className="npx npx-bar";b.innerHTML='<button type="button" class="pri" data-a="tend">🎬 Encerrar temporada: transformar em NPCs</button>';g.before(b)}
+  const b=document.createElement("div");b.id="npx-tend";b.className="npx npx-bar";b.innerHTML='<button type="button" class="pri" data-a="tend">🎭 Transformar personagens em NPCs</button>';g.before(b)}
 
 /* ── Injeção no DOM ── */
 function mkTab(sh,key,label,html,cls){if($("."+cls,sh))return;const tabs=sh.querySelector(".char-tabs");if(!tabs)return;
