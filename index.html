@@ -21560,7 +21560,7 @@ let nav=document.getElementById('ug-nav');
 if(!nav){nav=document.createElement('nav');nav.id='ug-nav';G.forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.k=k;b.onclick=()=>{cur=k;run()};nav.append(b)});m.prepend(nav)}
 m.querySelector('.master-logout-btn')?.parentElement.classList.add('ug-head');
 const t=document.getElementById('dc-tools');if(t)accordion(t);
-[...m.children].forEach(el=>{const g=group(el);if(g){el.dataset.ug=g;el.classList.toggle('ug-off',g!==cur)}});
+[...m.children].forEach(el=>{const g=group(el)||(el.id!=='ug-nav'&&!el.classList.contains('ug-head')?'tools':'');if(g){el.dataset.ug=g;el.classList.toggle('ug-off',g!==cur)}});
 [...nav.children].forEach(b=>b.classList.toggle('on',b.dataset.k===cur))}
 new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true});run()})();
 </script>
@@ -21788,7 +21788,18 @@ async function create(home,given){
 async function swap(id){
  try{await set(ref(db,'uidToChar/'+auth.currentUser.uid),id);location.reload()}
  catch(e){alert('Não foi possível trocar de personagem. Verifique as regras do Firebase.')}}
-function run(){raf=0;if(!on)return;
+function dialog(){
+ const d=document.getElementById('ug-dlg'); if(!d||!d.open)return;
+ const cur=window.dcMyChar?.(), homes=gm()?Object.keys(defs()).filter(id=>!R[id]?.slotOf&&!DEL[id]):cur?[R[cur]?.slotOf||cur]:[];
+ paint(d.querySelector('.sl-list'),homes.map(h=>`<section class="sl-box"><h4>${gm()?'Jogador de '+esc(name(h)):'Seus personagens'}</h4>${slots(h).map((id,i)=>`<div class="sl-row"><b>Slot ${i+1}: ${esc(name(id))}${id===cur?' (em uso)':''}</b>${gm()?`<button type="button" data-open="${id}">Abrir ficha</button><button type="button" data-ren="${id}">Renomear</button>`:id===cur?'':`<button type="button" data-sw="${id}">Entrar</button>`}</div>`).join('')}<button type="button" data-new="${h}">+ Novo slot</button></section>`).join('')||'<p>Nenhuma ficha vinculada a esta conta.</p>')}
+function fab(){
+ if(document.getElementById('ug-fab'))return;
+ const d=document.createElement('dialog');d.id='ug-dlg';d.setAttribute('aria-label','Personagens');d.innerHTML='<button type="button" class="ug-x">Fechar</button><h3>Personagens</h3><div class="sl-list"></div>';
+ const b=document.createElement('button');b.id='ug-fab';b.type='button';b.textContent='👥 Personagens';
+ b.onclick=()=>{d.showModal();dialog()};
+ d.addEventListener('click',e=>{if(e.target.closest('.ug-x,[data-open],[data-sw]'))setTimeout(()=>d.close())});
+ document.body.append(d,b)}
+function run(){raf=0;if(!on)return;fab();dialog();
  if(!gm()){
   const box=document.getElementById('char-slots'),cur=window.dcMyChar?.(); if(!box||!cur||!box.children.length)return;
   let bar=document.getElementById('ug-slots');
@@ -21811,7 +21822,7 @@ function run(){raf=0;if(!on)return;
  const homes=Object.keys(defs()).filter(id=>!R[id]?.slotOf&&!DEL[id]);
  paint(s.lastElementChild,homes.map(h=>`<section class="sl-box"><h4>Jogador de ${esc(name(h))}</h4>${slots(h).map((id,i)=>`<div class="sl-row"><b>Slot ${i+1}: ${esc(name(id))}</b><button type="button" data-open="${id}">Abrir ficha</button><button type="button" data-ren="${id}">Renomear</button></div>`).join('')}<button type="button" data-new="${h}">+ Adicionar slot</button></section>`).join(''))}
 function later(){if(!raf)raf=requestAnimationFrame(run)}
-document.addEventListener('click',e=>{const t=e.target.closest('#ug-slots button,#sl-master button,.sl-pane [data-sw]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('#ug-slots button,#sl-master button,.sl-pane [data-sw],#ug-dlg button[data-sw],#ug-dlg button[data-new],#ug-dlg button[data-open],#ug-dlg button[data-ren]');if(!t)return;const d=t.dataset;
  if(d.new)create(d.new);
  if(d.sw&&d.sw!==window.dcMyChar?.())swap(d.sw);
  if(d.open)document.getElementById('btn-'+d.open)?.click();
@@ -21834,5 +21845,12 @@ html body .sl-new button{min-height:44px;padding:0 18px;border-radius:10px;borde
 .eico.e-fervor{--i:var(--sg-fervor)}.eico.big.e-fervor{color:#ff5e14;filter:drop-shadow(0 0 5px #ff5e1488)}
 .rit-el-fervor{background:rgba(255,94,20,.25)}
 html body :is(.ability-item,.passive-item):has(.element-fervor){--ec:#ff5e14}</style>
+<style id="ui-v11">
+html body #ug-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9000;min-height:48px;padding:0 20px;border-radius:99px;border:2px solid #fff6;background:var(--blood,#d63352);color:#fff;font-size:1rem;box-shadow:0 8px 24px #000a;cursor:pointer;white-space:nowrap}
+html body #ug-dlg{position:fixed;inset:0;margin:auto!important;height:fit-content;width:min(560px,94vw);max-height:85dvh;padding:18px;border-radius:18px;border:1px solid var(--v-edge,#2f3b5f);background:var(--v-card,#141b30);color:#eef1f8}
+#ug-dlg::backdrop{background:#000c}#ug-dlg .ug-x{float:right}#ug-dlg .sl-list{grid-template-columns:1fr;clear:both}
+html body #ug-dlg button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--v-edge,#2f3b5f);background:var(--v-card2,#1d2640);color:#eef1f8}
+#login-screen::after{content:"versão 11";position:absolute;right:10px;bottom:8px;color:#a3adc7;font-size:.8rem}
+</style>
 </body>
 </html>
