@@ -18556,13 +18556,14 @@ html body #tt #tt-ficha .fi-row input{width:100%;min-width:0;min-height:32px;pad
 .npx-ph{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:12px;margin:8px 0;border:1px solid var(--line,rgba(236,228,212,.12))}.npx-phb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-transform:none;letter-spacing:0}.npx-phb .npx-av{width:64px;height:64px;font-size:1.5rem}
 .npx-ss{margin:0 0 14px}.npx-ss>summary{cursor:pointer;padding:8px 2px;color:var(--brass,#b8955a);letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;border-bottom:1px solid var(--line,rgba(236,228,212,.12));margin-bottom:10px}.npx-ss summary small{color:var(--ash,#a69d8d)}.npx-bd button{padding:0 6px;border:0;background:none;font-size:.72rem}.npx-card select{font-size:.72rem;padding:4px 6px;max-width:100%}
 .npx-empty{color:var(--ash,#857d6f);font-style:italic;padding:10px 0;font-size:.85rem}
+.npx-te .npx-rel{flex-wrap:wrap}.npx-tck{flex:1;display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer;overflow-wrap:anywhere}
 </style>
 <script type="module" id="npx">
 /* CATÁLOGO DE NPCs + RELAÇÕES COM NPCs + MEMÓRIAS (módulo independente; ?semextras desativa)
    Dados: settings/npcs (completo, Mestre) · settings/npcPub (cópia pública, só NPCs liberados)
           characters/{id}/memories|forgot  ·  settings/npcs/{nid}/memories|forgot|rel */
 import{getAuth,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
-import{getDatabase,ref,set,update,onValue}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+import{getDatabase,ref,set,update,onValue,get}from"https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 if(new URLSearchParams(location.search).has("semextras"))throw new Error("Modo seguro: módulo desativado");
 const db=getDatabase(),auth=getAuth(),MASTER="mestre@parpg.com";
 const isM=()=>(auth.currentUser?.email||"").toLowerCase()===MASTER;
@@ -18838,6 +18839,75 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.dataset?.f==="file"&&t.files[0]&&ED){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");g.fillStyle="#000";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ED.img=c.toDataURL("image/jpeg",.82);setPv(ED.img)};im.onerror=()=>alert("Imagem inválida.");im.src=fr.result};fr.readAsDataURL(t.files[0])}if(t.classList.contains("npx-st"))paintCat(t.closest(".tab-content"));
   if(t.dataset?.f==="state"||t.dataset?.f==="known"){const c=$(`[data-f="${t.dataset.f}C"]`,t.closest(".npx-f"));if(c)c.style.display=t.value==="__c"?"":"none"}});
 
+/* ── Encerrar temporada: personagens escolhidos pelo Mestre viram NPCs (a ficha é copiada, nunca apagada) ── */
+const pcNid=c=>"pc_"+c;
+/* foto principal da ficha, reduzida para o mesmo tamanho das fotos de NPC; vídeo é ignorado */
+function pcPhoto(c){const g=c.gallery,src=g&&Array.isArray(g.images)?g.images.find(i=>i&&i.id===g.mainImageId)?.data:"";
+  if(!src||/^data:video|\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(src))return Promise.resolve("");
+  if(!src.startsWith("data:image"))return Promise.resolve(src);
+  return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,420/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL("image/jpeg",.82))};im.onerror=()=>res("");im.src=src})}
+function seasonEndModal(){
+  const list=ids();if(!list.length)return alert("Nenhum personagem de jogador encontrado.");
+  const ss=seasons();
+  modal(`<h3>Encerrar temporada</h3><p class="npx-empty">Marque quem vira NPC. A ficha do jogador é copiada para o Catálogo de NPCs, nada é apagado.</p>
+<div class="npx-bar"><button data-a="tall" data-v="1">Marcar todos</button><button data-a="tall" data-v="">Desmarcar todos</button></div>
+<div class="npx-te">${list.map(c=>`<div class="npx-rel"><label class="npx-tck"><input type="checkbox" data-tc="${c}"> ${esc(nm(c))}${N[pcNid(c)]?' <span class="npx-bd">já é NPC</span>':""}</label><select data-tst="${c}" aria-label="Estado de ${esc(nm(c))}"><option${N[pcNid(c)]?.state==="Morto"?"":" selected"}>Vivo</option><option${N[pcNid(c)]?.state==="Morto"?" selected":""}>Morto</option><option>Desaparecido</option></select></div>`).join("")}</div>
+<div class="npx-f"><label class="w">Temporada que está acabando<select data-t="season">${ss.map(([k,x])=>`<option value="${k}">${esc(x.name)}</option>`).join("")}<option value="__n">+ Criar nova temporada…</option></select></label>
+<label class="w" data-t="newbox"${ss.length?' style="display:none"':""}>Nome da nova temporada<input data-t="newname" maxlength="60" value="Temporada ${ss.length+1}"></label>
+<label class="ck w"><input type="checkbox" data-t="vis" checked> Revelar esses NPCs para todos os jogadores</label>
+<label class="ck w"><input type="checkbox" data-t="mem" checked> Levar memórias e relações junto (relações entram só para o Mestre)</label>
+<label class="ck w"><input type="checkbox" data-t="off"> Desativar as fichas marcadas (se for a ficha principal, o jogador não consegue entrar até você reativar)</label></div>
+<button class="pri" data-a="tsave">Transformar em NPC</button>`);
+  const sel=$('[data-t="season"]',$("#npx-md"));if(ss.length)sel.value=ss[ss.length-1][0];
+}
+let TBUSY=false;
+async function seasonEnd(btn){
+  if(TBUSY||!isM())return;const md=$("#npx-md"),t=k=>$(`[data-t="${k}"]`,md);
+  const chosen=$$("[data-tc]",md).filter(x=>x.checked).map(x=>x.dataset.tc);
+  if(!chosen.length)return alert("Marque pelo menos um personagem.");
+  let sid=t("season").value,newSeason=null;
+  if(sid==="__n"){const name=t("newname").value.trim();if(!name)return alert("Dê um nome à temporada.");sid="s"+Date.now().toString(36);newSeason={name,ord:Math.max(0,...seasons().map(x=>x[1].ord||0))+1}}
+  const vis=t("vis").checked,mem=t("mem").checked,off=t("off").checked,state=Object.fromEntries($$("[data-tst]",md).map(x=>[x.dataset.tst,x.value]));
+  if(!confirm(`Transformar em NPC: ${chosen.map(nm).join(", ")}?${off?"\n\nAs fichas marcadas serão DESATIVADAS.":""}`))return;
+  TBUSY=true;btn.disabled=true;btn.textContent="Salvando…";
+  try{
+    /* quem já virou NPC (agora ou antes) passa a ser apontado como NPC nas relações e memórias */
+    const ref_=k=>k.startsWith("c_")&&(chosen.includes(k.slice(2))||N[pcNid(k.slice(2))])?"n_"+pcNid(k.slice(2)):k;
+    const up={},T=Date.now();
+    if(newSeason)up[`settings/npcSeasons/${sid}`]=newSeason;
+    for(const c of chosen){
+      const d=(await get(ref(db,"characters/"+c))).val()||{},nid=pcNid(c),old=N[nid]||{},img=await pcPhoto(d);
+      const n={...old,name:d.displayName||nm(c),state:state[c],known:old.known||"Conhecido",season:sid,vis:vis||!!old.vis,ts:old.ts||T,fromChar:c};
+      if(d.charClass&&!old.traits)n.traits="Classe: "+d.charClass;
+      if(img)n.img=img;
+      if(mem){
+        const m={...(old.memories||{})};Object.entries(d.memories||{}).forEach(([k,x])=>{if(x&&typeof x==="object")m[k]={...x,s:ref_(String(x.s||""))}});
+        if(Object.keys(m).length)n.memories=m;
+        const f={...(old.forgot||{})};Object.entries(d.forgot||{}).forEach(([k,x])=>f[ref_(k)]=x);
+        if(Object.keys(f).length)n.forgot=f;
+        const rel={...(old.rel||{})};Object.entries(d.relations||{}).forEach(([k,r])=>{
+          const to=r?.nid?"n_"+r.nid:r?.to?ref_("c_"+r.to):"";if(!to||rel["pc_"+k])return;
+          rel["pc_"+k]={to,kind:r.kind||"aliado",lvl:r.lvl|0,note:r.note||"",vis:false}});
+        if(Object.keys(rel).length)n.rel=rel;
+      }
+      const clean=JSON.parse(JSON.stringify(n));
+      up[`settings/npcs/${nid}`]=clean;
+      up[`settings/npcPub/${nid}`]=pubOf(clean);
+      if(off){up[`characters/${c}/disabled`]=true;up[`characters/${c}/lastModified`]=T}
+    }
+    await update(ref(db),up);
+    close();alert(chosen.length+" personagem(ns) agora no Catálogo de NPCs.");
+  }catch(e){console.error("encerrar temporada",e);btn.disabled=false;btn.textContent="Transformar em NPC";alert("Não foi possível salvar. Nada foi alterado. "+(e?.message||""))}
+  finally{TBUSY=false}
+}
+document.addEventListener("click",e=>{const b=e.target.closest('[data-a="tend"],[data-a="tall"],[data-a="tsave"]');if(!b||!isM())return;
+  if(b.dataset.a==="tend")seasonEndModal();
+  if(b.dataset.a==="tall")$$("[data-tc]",$("#npx-md")).forEach(x=>x.checked=!!b.dataset.v);
+  if(b.dataset.a==="tsave")seasonEnd(b)});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset?.t==="season")$('[data-t="newbox"]',$("#npx-md")).style.display=t.value==="__n"?"":"none"});
+function injectSeasonEnd(){const g=$("#master-players-grid");if(!isM()||!g||$("#npx-tend",g.parentElement))return;
+  const b=document.createElement("div");b.id="npx-tend";b.className="npx npx-bar";b.innerHTML='<button type="button" class="pri" data-a="tend">🎬 Encerrar temporada: transformar em NPCs</button>';g.before(b)}
+
 /* ── Injeção no DOM ── */
 function mkTab(sh,key,label,html,cls){if($("."+cls,sh))return;const tabs=sh.querySelector(".char-tabs");if(!tabs)return;
   const l=document.createElement("div");l.className="char-tab-link "+cls;l.textContent=label;tabs.appendChild(l);
@@ -18878,7 +18948,7 @@ function ensure(){
   if(isM())sub("settings/npcs",v=>N=v);else sub("settings/npcPub",v=>{PUB=v;mergeN()});sub("settings/npcSeasons",v=>S=v);
   const acc=own();sheets().forEach(s=>{if(!acc.includes(s.id))return;
     sub(`characters/${s.id}/memories`,v=>M[s.id]=v);sub(`characters/${s.id}/forgot`,v=>F[s.id]=v);sub(`characters/${s.id}/relations`,v=>RL[s.id]=v);if(!isM())sub(`characters/${s.id}/npcSeen`,v=>{NS[s.id]=v;mergeN()});inject(s)});
-  injectMaster();injectPRel();const g=ids().map(i=>i+nm(i)).join("|"),els=$$(".npx-cat,.npx-mem-box,#npx-master,#npx-prel");
+  injectMaster();injectPRel();injectSeasonEnd();const g=ids().map(i=>i+nm(i)).join("|"),els=$$(".npx-cat,.npx-mem-box,#npx-master,#npx-prel");
   if(g!==sig||els.some(x=>!VISTOS.has(x))){sig=g;els.forEach(x=>VISTOS.add(x));paintAll()}}
 const VISTOS=new WeakSet();
 new MutationObserver(()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;ensure()})}).observe(document.body,{childList:true,subtree:true});
