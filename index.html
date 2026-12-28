@@ -5184,25 +5184,19 @@ onAuthStateChanged(auth, async user => {
     if(user){
         currentUser = user;
         isMaster    = (user.email === MASTER_EMAIL);
-        myCharId    = EMAIL_TO_CHAR[user.email] || null;
-        if(!isMaster && !myCharId){
-            try {
-                const snap = await get(ref(db,'uidToChar/'+user.uid));
-                myCharId = snap.val() || null;
-            } catch(e){ myCharId = null; }
-        }
-        /* slots de personagem */
-        if(!isMaster && myCharId){
+        myCharId    = null;
+        if(suppressAutoInit) return;
+        /* slots de personagem: entra num slot que ainda exista */
+        if(!isMaster){
             try{
-                const R = (await get(ref(db,'roster'))).val() || {};
-                const home = EMAIL_TO_CHAR[user.email] || R[myCharId]?.slotOf || myCharId;
-                const pick = (await get(ref(db,'uidToChar/'+user.uid))).val();
-                const ok = pick && R[pick]?.slotOf === home
-                    && !(await get(ref(db,'deletedChars/'+pick))).val()
-                    && !(await get(ref(db,'characters/'+pick+'/disabled'))).val()
-                    && !(await get(ref(db,'characters/'+home+'/disabled'))).val();
-                myCharId = ok ? pick : home;
-            }catch(e){ console.warn('slots', e); }
+                myCharId = await resolverSlot(user) || await criarNovaFicha(user);
+            }catch(e){
+                console.warn('slots', e);
+                alert('Não foi possível carregar seus personagens. Tente entrar novamente.');
+                await signOut(auth);
+                return;
+            }
+            if(!myCharId){ await signOut(auth); return; }
         }
         if(!isMaster && myCharId){
             try{
@@ -5224,6 +5218,68 @@ onAuthStateChanged(auth, async user => {
         document.getElementById('main-app').style.display     = 'none';
     }
 });
+
+/* Devolve o id do personagem a abrir, ou null se a conta não tem mais nenhum. */
+async function resolverSlot(user){
+    const ler = async p => (await get(ref(db,p))).val();
+    const [R0, DEL0, pick] = await Promise.all([ler('roster'), ler('deletedChars'), ler('uidToChar/'+user.uid)]);
+    const R = R0 || {}, DEL = DEL0 || {};
+    const fixo = EMAIL_TO_CHAR[user.email] || null;
+    const email = (user.email||'').toLowerCase();
+
+    /* "raízes" = slots principais ligados a esta conta (mesmo que já excluídos) */
+    const raizes = new Set();
+    const raiz = id => { if(id) raizes.add(R[id]?.slotOf || id); };
+    raiz(fixo); raiz(pick);
+    Object.entries(R).forEach(([id,r])=>{
+        if(r?.uid === user.uid || (r?.email||'').toLowerCase() === email) raiz(id);
+    });
+
+    const meus = new Set(raizes);
+    Object.entries(R).forEach(([id,r])=>{ if(raizes.has(r?.slotOf)) meus.add(id); });
+    const ordem = id => raizes.has(id) ? 0 : (R[id]?.createdAt || 1);
+    const vivos = [...meus].filter(id => !DEL[id] && (R[id] || CHAR_DEFS[id])).sort((a,b)=>ordem(a)-ordem(b));
+    if(!vivos.length) return null;
+
+    const desativado = {};
+    await Promise.all(vivos.map(async id => { desativado[id] = (await ler('characters/'+id+'/disabled')) === true; }));
+    const principal = vivos.find(id => raizes.has(id));
+    let escolhido;
+    if(principal && desativado[principal]) escolhido = principal;   /* principal desativado bloqueia a conta */
+    else if(vivos.includes(pick) && !desativado[pick]) escolhido = pick;
+    else escolhido = vivos.find(id => !desativado[id]) || vivos[0];
+
+    try{
+        /* sem principal (foi excluído): o slot escolhido passa a ser o principal */
+        if(!principal){
+            const up = {};
+            up['roster/'+escolhido+'/slotOf'] = null;
+            up['roster/'+escolhido+'/uid'] = user.uid;
+            up['roster/'+escolhido+'/email'] = user.email;
+            vivos.forEach(id => { if(id !== escolhido) up['roster/'+id+'/slotOf'] = escolhido; });
+            await update(ref(db), up);
+        }
+        if(pick !== escolhido) await set(ref(db,'uidToChar/'+user.uid), escolhido);
+    }catch(e){ console.warn('slots: não foi possível salvar o vínculo', e); }
+    return escolhido;
+}
+
+/* Conta sem nenhum personagem: cria uma ficha nova para ela. */
+async function criarNovaFicha(user){
+    const name = prompt('Você não tem mais nenhuma ficha.\n\nDigite o nome do novo personagem para criar uma:')?.trim().slice(0,40);
+    if(!name) return null;
+    const charId = 'char_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+    await set(ref(db,'roster/'+charId), { name, email:user.email, uid:user.uid, createdAt: Date.now() });
+    await set(ref(db,'characters/'+charId), {
+        displayName: name, charClass: '', baseHp: DEFAULT_BASE_HP, baseSp: DEFAULT_BASE_SP,
+        stats:{ hp:DEFAULT_BASE_HP, sp:DEFAULT_BASE_SP, cp:100, pd:0, soul:0 },
+        skills:[], status:[], abilities:[], passives:[], capacities:[], notes:[], customBars:[],
+        gallery:{ images:[], mainImageId:null }, title:null, tempTitle:null, lastModified: Date.now()
+    });
+    await set(ref(db,'uidToChar/'+user.uid), charId);
+    registerRosterCharDef(charId, name);
+    return charId;
+}
 
 window.dcMyChar=()=>isMaster?null:myCharId;
 window.getMergedCaps=(id,c)=>getMergedCaps(id,c);
@@ -5290,6 +5346,7 @@ function subscribeRoster(){
                 addTabAndSlotForChar(id, true);
             }
         });
+        if(isMaster) groupMasterSlots();
     });
 }
 
@@ -5306,6 +5363,8 @@ function subscribeDeletedChars(){
                 document.getElementById('btn-'+did)?.remove();
                 document.getElementById(did)?.remove();
                 document.getElementById('mcard-'+did)?.remove();
+                const grupo = document.getElementById('mplayer-'+did);
+                if(grupo){ grupo.querySelectorAll('.master-char-card').forEach(c=>grupo.before(c)); grupo.remove(); }
                 groupMasterSlots();
                 if(charListeners[did]){ charListeners[did](); delete charListeners[did]; }
                 if(chatListeners[did]){ chatListeners[did](); delete chatListeners[did]; }
@@ -5315,17 +5374,40 @@ function subscribeDeletedChars(){
         });
         deletedChars = dc;
         if(!isMaster && myCharId && dc[myCharId]){
-            alert('Sua ficha foi excluída pelo Mestre e o acesso foi revogado.');
-            doLogout();
+            alert('Esta ficha foi excluída pelo Mestre.');
+            location.reload();
         }
     });
+}
+
+/* Antes de excluir "id": leva o jogador para o próximo slot que ele tiver. */
+async function moverJogadorDeSlot(id, updates){
+    const home = rosterData[id]?.slotOf || id;
+    const extras = Object.keys(rosterData)
+        .filter(k => rosterData[k]?.slotOf === home && !deletedChars[k])
+        .sort((a,b)=>(rosterData[a].createdAt||0)-(rosterData[b].createdAt||0));
+    const ordem = [home, ...extras].filter(k => k === id || !deletedChars[k]);
+    const proximo = ordem[(ordem.indexOf(id)+1) % ordem.length];
+    if(!proximo || proximo === id) return;              /* era o único slot */
+
+    const email = rosterData[home]?.email || Object.keys(EMAIL_TO_CHAR).find(e => EMAIL_TO_CHAR[e] === home);
+    const uid = rosterData[home]?.uid;
+    if(id === home){
+        /* excluiu o principal: o próximo vira o principal e herda a conta */
+        updates['roster/'+proximo+'/slotOf'] = null;
+        if(email) updates['roster/'+proximo+'/email'] = email;
+        if(uid){ updates['roster/'+proximo+'/uid'] = uid; updates['uidToChar/'+uid] = proximo; }
+        extras.forEach(k => { if(k !== proximo) updates['roster/'+k+'/slotOf'] = proximo; });
+    } else if(uid && (await get(ref(db,'uidToChar/'+uid))).val() === id){
+        updates['uidToChar/'+uid] = proximo;
+    }
 }
 
 window.masterDeleteCharacter = async function(id){
     if(!isMaster) return;
     if(!CHAR_DEFS[id]){ return; }
     const name = labelFor(id);
-    if(!confirm(`Excluir permanentemente a ficha de "${name}"?\n\nTodos os dados (atributos, habilidades, notas, galeria e chat) serão apagados e o acesso do jogador será revogado. Esta ação NÃO PODE ser desfeita.`)) return;
+    if(!confirm(`Excluir permanentemente a ficha de "${name}"?\n\nTodos os dados (atributos, habilidades, notas, galeria e chat) desta ficha serão apagados. Se o jogador tiver outro slot, passará para ele; se não tiver, poderá criar uma ficha nova ao entrar. Esta ação NÃO PODE ser desfeita.`)) return;
     if(!confirm('Tem certeza absoluta? Digite OK na próxima caixa para confirmar de vez.') || !confirm('Confirmar exclusão definitiva de "'+name+'"?')) return;
     try{
         const updates = {};
@@ -5340,6 +5422,7 @@ window.masterDeleteCharacter = async function(id){
             updates['roster/'+id] = null;
             if(uid) updates['uidToChar/'+uid] = null;
         }
+        await moverJogadorDeSlot(id, updates);
         await update(ref(db), updates);
         await masterRemoveCharFromAnySquad(id);
         logMaster(`✓ Ficha de ${name} excluída permanentemente.`);
@@ -21797,7 +21880,7 @@ const gm=()=>auth.currentUser?.email==='mestre@parpg.com';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const defs=()=>window.paCatalog?.charDefs||{};
 const name=id=>R[id]?.name||defs()[id]?.name||id;
-const slots=h=>[h,...Object.keys(R).filter(k=>R[k].slotOf===h&&!DEL[k])];
+const slots=h=>[h,...Object.keys(R).filter(k=>R[k].slotOf===h)].filter(k=>!DEL[k]);
 const paint=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};
 async function create(home,given){
  if(busy)return; if(slots(home).length>=MAX)return alert('Limite de '+MAX+' personagens por jogador.');
